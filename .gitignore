@@ -1,0 +1,10 @@
+notes.txt
+*.nessus
+*.xml
+db/*.db
+node_modules/
+package-lock.json
+*test.js
+test.txt
+*.csv
+*.zip
