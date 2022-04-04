@@ -62,13 +62,13 @@ We can now write a little JSON blob to describe this Crypto implementation to ot
   "params":[
     {
       "placeholder": "{{IV}}",
-      "type": "string",
+      "type": "text",
       "decription": "12 character Initialization Vector",
       "default": "1337deadbeef"
     },
     {
 	  "placeholder": "{{KEY}}",
-      "type": "string",
+      "type": "text",
       "decription": "32 character Shared Key",
       "default": "secretsecretsecretsecretsecretse"
     }
