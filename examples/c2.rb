@@ -2,7 +2,7 @@ require 'webrick'
 require 'base64'
 include WEBrick
 
-# Uncomment the following patch to reduce console logs
+#comment the following patch to increase console logs
 module WEBrick
   class HTTPServer
     def access_log(a, b, c)
@@ -18,7 +18,7 @@ $commands = {}
 
 class RestServlet < HTTPServlet::AbstractServlet
  def do_GET(req,res)
-   rat = req.path[1..-1].split('/')[1]
+   rat = req.path[1..-1].split('/')[2]
    if $commands[rat] == '' then
      res.body = ''
    else
@@ -35,8 +35,8 @@ class RestServlet < HTTPServlet::AbstractServlet
  end
 
  def do_POST(req,res)
-   id = req.path[1..-1].split('/')[1]
-   verb = req.path[1..-1].split('/')[2]
+   id = req.path[1..-1].split('/')[2]
+   verb = req.path[1..-1].split('/')[3]
    #allow us to change the command with a special POST request
    #curl -X POST -d 'id' http://localhost:1337/rats/rat123/add_task
    if verb == 'add_task' then

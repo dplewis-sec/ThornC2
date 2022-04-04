@@ -1,9 +1,9 @@
 exports default = {
   "title": "Shell Command",
-  "lang": "shell",
+  "task_type": "shell_linux",
   "author": "ph3eds",
-  "description": "This module is to schedule generic shell command 'one-liners'.",
-  "params":[
+  "description": "This module is to schedule generic shell command 'one-liners' on linux systems.",
+  "parameters":[
     {
       "placeholder": "{{COMMAND}}",
       "type": "text",

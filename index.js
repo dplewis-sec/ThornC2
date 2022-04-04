@@ -61,6 +61,7 @@ let task_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY,
     rat_id TEXT,
+    module_id TEXT,
     task_handler TEXT,
     parameters TEXT,
     output TEXT,
@@ -71,12 +72,25 @@ let task_setup = db.prepare(`
 `)
 task_setup.run()
 
+//set up modules table
+let modules_setup = db.prepare(`
+  CREATE TABLE IF NOT EXISTS modules (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    task_type TEXT,
+    task_handler TEXT,
+    description TEXT,
+    parameters TEXT,
+    author TEXT
+  )`)
+modules_setup.run()
+
 //Create object to store active implant handlers
 global.active_implant_handlers = {}
 
 fastify.route({
   method: ['GET'],
-  url: '/rats',
+  url: '/api/rats',
   schema: {
     security: [{ cookieAuth: [] }],
     description: 'Get a list of active RATs',
@@ -98,7 +112,7 @@ fastify.route({
 
 fastify.route({
   method: ['GET'],
-  url: '/rats/:rat_info/get_task',
+  url: '/api/rats/:rat_info/get_task',
   schema: {
     security: [{ cookieAuth: [] }],
     description: 'Get a list of active RATs',
@@ -132,6 +146,10 @@ fastify.route({
       if (current_task != undefined) {
         let task_id = current_task.id
         console.log(current_task)
+        //update task to retrieved
+        let task_update = db.prepare(`UPDATE tasks SET retrieved_at = $retrieved_at WHERE id = $task_id`)
+        task_update.run({ task_id, retrieved_at: Date.now() })
+        //Pass execution to task handler
         let {TaskHandler} = await import(current_task.task_handler)
         active_implant_handlers[task_id] = new TaskHandler(current_task)
         active_implant_handlers[task_id].getTask(req, reply)
@@ -149,9 +167,54 @@ fastify.route({
     }
   }
 })
+
 fastify.route({
   method: ['POST'],
-  url: '/tasks/:task_id/task_io',
+  url: '/api/rats/:rat_id/add_task',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Add a task for a RAT',
+    tags: ['Rat','Task'],
+    summary: 'schedule a task for a RAT',
+    body: {
+      type: 'object',
+      properties: {
+        task_handler: { type: 'string' },
+        parameters: { type: 'object' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let task_id = Math.random().toString(36).slice(2).substring(0, 6)
+    let rat_id = req.params.rat_id;
+    let new_task = req.body
+    let add_task = db.prepare(`
+      INSERT INTO tasks (id, rat_id, module_id, task_handler, parameters, scheduled_at, retrieved_at, completed_at) 
+      VALUES ($id, $rat_id, $module_id, $task_handler, $parameters, $scheduled_at, $retrieved_at, $completed_at)
+  `)
+    add_task.run({
+      id: task_id,
+      rat_id: rat_id,
+      module_id: 'stub',
+      task_handler: new_task.task_handler,
+      parameters: JSON.stringify(new_task.parameters),
+      scheduled_at: Date.now(),
+      retrieved_at: 0,
+      completed_at: 0
+    })
+    reply.type('text/plain').send('added task')
+  }
+})
+
+fastify.route({
+  method: ['POST'],
+  url: '/api/tasks/:task_id/task_io',
   schema: {
     security: [{ cookieAuth: [] }],
     description: 'Send a task output to the server, and potentially send additional data',
@@ -176,39 +239,35 @@ fastify.route({
   }
 })
 
+//API route to get list of modules by task type
 fastify.route({
-  method: ['POST'],
-  url: '/rats/:rat_id/add_task',
+  method: ['GET'],
+  url: '/api/modules/:task_type',
   schema: {
     security: [{ cookieAuth: [] }],
-    description: 'Add a task for a RAT',
-    tags: ['Rat'],
-    summary: 'schedule a task for a RAT',
+    description: 'Get a list of modules by task type',
+    tags: ['Module'],
+    summary: 'get a list of modules by task type',
     response: {
       200: {
         description: 'Successful response',
-        type: 'string'
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            task_hander_path: { type: 'string' },
+            manifest_path: { type: 'string' }
+          }
+        }
       }
     }
   },
   handler: async function (req, reply) {
-    let task_id = Math.random().toString(36).slice(2).substring(0, 6)
-    let rat_id = req.params.rat_id;
-    let new_task = req.body
-    let add_task = db.prepare(`
-      INSERT INTO tasks (id, rat_id, task_handler, parameters, scheduled_at, retrieved_at, completed_at) 
-      VALUES ($id, $rat_id, $task_handler, $parameters, $scheduled_at, $retrieved_at, $completed_at)
-  `)
-    add_task.run({
-      id: task_id,
-      rat_id: rat_id,
-      task_handler: "./modules/os_shell/shell_command/TaskHandler.js",
-      parameters: JSON.stringify({command: new_task}),
-      scheduled_at: Date.now(),
-      retrieved_at: 0,
-      completed_at: 0
-    })
-    reply.type('text/plain').send('added task')
+    let task_type = req.params.task_type
+    let get_modules = db.prepare(`SELECT * FROM modules WHERE task_type = $task_type`)
+    let modules = get_modules.all({ task_type })
+    reply.type('application/json').send(modules)
   }
 })
 
