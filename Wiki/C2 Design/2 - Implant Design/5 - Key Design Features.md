@@ -61,12 +61,14 @@ We can now write a little JSON blob to describe this Crypto implementation to ot
   "description": "This is an AES crypto strategy that utilizes aes-256-gcm from Ruby's 'openssl' library. Operator should supply an AES Initialization Vector, and shared private key. Because this is symetric crypto, you can copy/paste the same code for your Station.",
   "params":[
     {
+      "name": "iv",
       "placeholder": "{{IV}}",
       "type": "text",
       "decription": "12 character Initialization Vector",
       "default": "1337deadbeef"
     },
     {
+      "name": "key"
 	  "placeholder": "{{KEY}}",
       "type": "text",
       "decription": "32 character Shared Key",

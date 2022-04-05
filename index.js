@@ -1,6 +1,7 @@
 import fs from "fs"
 import stream from "stream"
-import dateFormat from "dateformat/lib/dateformat.js"
+import path from 'path'
+const __dirname = path.resolve()
 import Fastify from 'fastify'
 import fastify_oas from 'fastify-oas'
 import fastify_cookie from 'fastify-cookie'
@@ -31,7 +32,6 @@ fastify.register(fastify_oas, swagger)
 
 //database setup
 import Database from 'better-sqlite3'
-import { resolve } from "path"
 global.db = new Database('./db/nest.db', { verbose: console.log })
 
 let implant_setup = db.prepare(`
@@ -76,7 +76,7 @@ task_setup.run()
 let modules_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS modules (
     id TEXT PRIMARY KEY,
-    name TEXT,
+    title TEXT,
     task_type TEXT,
     task_handler TEXT,
     description TEXT,
@@ -84,6 +84,52 @@ let modules_setup = db.prepare(`
     author TEXT
   )`)
 modules_setup.run()
+
+// Load modules
+const load_modules = async () => {
+  //list folders in the modules folder
+  let modules_dir = path.join(__dirname, 'modules')
+  let task_types = fs.readdirSync(modules_dir)
+  for (const task_type of task_types) {
+    let task_type_dir = path.join(modules_dir, task_type)
+    //list subfolders in the task type folder
+    let task_type_modules = fs.readdirSync(task_type_dir)
+    for (const module of task_type_modules) {
+      let module_dir = path.join(task_type_dir, module)
+      //import the module manifest
+      let manifest_path = path.join(module_dir, 'manifest.js')
+      let task_hander_path = path.join(module_dir, 'TaskHandler.js')
+      console.log(`${manifest_path}`)
+      let { manifest } = await import(manifest_path)
+      console.log(manifest)
+      //check if the module is already in the database
+      let module_check = db.prepare(`SELECT * FROM modules WHERE task_handler = $task_handler`)
+      let module_check_result = module_check.get({ task_handler: task_hander_path })
+      if (!module_check_result) {
+        let module_id = Math.random().toString(36).slice(2).substring(0, 6)
+        //add the module to the database
+        let module_insert = db.prepare(`
+        INSERT INTO modules 
+          (id, title, task_type, task_handler, description, parameters, author) 
+        VALUES 
+          ($id, $title, $task_type, $task_handler, $description, $parameters, $author)
+      `)
+        module_insert.run({
+          id: module_id,
+          title: manifest.title,
+          task_type: manifest.task_type,
+          task_handler: task_hander_path,
+          description: manifest.description,
+          parameters: JSON.stringify(manifest.parameters),
+          author: manifest.author
+        })
+      }
+    }
+  }
+}
+
+//load modules on startup
+load_modules()
 
 //Create object to store active implant handlers
 global.active_implant_handlers = {}
@@ -150,7 +196,7 @@ fastify.route({
         let task_update = db.prepare(`UPDATE tasks SET retrieved_at = $retrieved_at WHERE id = $task_id`)
         task_update.run({ task_id, retrieved_at: Date.now() })
         //Pass execution to task handler
-        let {TaskHandler} = await import(current_task.task_handler)
+        let { TaskHandler } = await import(current_task.task_handler)
         active_implant_handlers[task_id] = new TaskHandler(current_task)
         active_implant_handlers[task_id].getTask(req, reply)
       } else {
@@ -174,7 +220,7 @@ fastify.route({
   schema: {
     security: [{ cookieAuth: [] }],
     description: 'Add a task for a RAT',
-    tags: ['Rat','Task'],
+    tags: ['Rat', 'Task'],
     summary: 'schedule a task for a RAT',
     body: {
       type: 'object',
@@ -242,12 +288,20 @@ fastify.route({
 //API route to get list of modules by task type
 fastify.route({
   method: ['GET'],
-  url: '/api/modules/:task_type',
+  url: '/api/search/modules',
   schema: {
     security: [{ cookieAuth: [] }],
-    description: 'Get a list of modules by task type',
+    description: 'Get a list of modules by task type, description, and title',
     tags: ['Module'],
-    summary: 'get a list of modules by task type',
+    summary: 'get a list of modules by task type, description, and title',
+    querystring: {
+      type: 'object',
+      properties: {
+        task_type: { type: 'string' },
+        description: { type: 'string' },
+        title: { type: 'string' }
+      }
+    },
     response: {
       200: {
         description: 'Successful response',
@@ -255,7 +309,7 @@ fastify.route({
         items: {
           type: 'object',
           properties: {
-            name: { type: 'string' },
+            title: { type: 'string' },
             task_hander_path: { type: 'string' },
             manifest_path: { type: 'string' }
           }
@@ -264,10 +318,71 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    let task_type = req.params.task_type
-    let get_modules = db.prepare(`SELECT * FROM modules WHERE task_type = $task_type`)
-    let modules = get_modules.all({ task_type })
-    reply.type('application/json').send(modules)
+    let task_type = req.query.task_type || ''
+    let description = req.query.description || ''
+    let title = req.query.title || ''
+    console.log(task_type)
+    let get_modules = db.prepare(`SELECT id, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
+    let modules = get_modules.all({ task_type: `%${task_type}%`, description: `%${description}%`, title: `%${title}%` })
+    reply.type('application/json').send(JSON.stringify(modules))
+  }
+})
+
+//API route to get a module by id
+fastify.route({
+  method: ['GET'],
+  url: '/api/modules/:module_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a module by id',
+    tags: ['Module'],
+    summary: 'get a module by id',
+    params: {
+      type: 'object',
+      properties: {
+        module_id: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: 'string' },
+          author: { type: 'string' },
+          parameters: { type: 'string' }
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let module_id = req.params.module_id
+    let get_module = db.prepare(`SELECT id, title, description, author, parameters FROM modules WHERE id = $module_id`)
+    let module = get_module.get({ module_id: module_id })
+    reply.type('application/json').send(JSON.stringify(module))
+  }
+})
+
+//API route to reload modules withou restarting the server
+fastify.route({
+  method: ['GET'],
+  url: '/api/reload_modules',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Reload modules without restarting the server',
+    tags: ['Module'],
+    summary: 'reload modules without restarting the server',
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    load_modules()
+    reply.type('text/plain').send('reloaded modules')
   }
 })
 
