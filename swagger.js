@@ -12,8 +12,8 @@ export default {
       url: 'https://github.com/fastify/fastify-swagger',
       description: 'Find more info here'
     },
-    host: 'yourservernamehere',
-    schemes: ['https'],
+    host: 'localhost:1337',
+    schemes: ['http'],
     consumes: ['application/json'],
     produces: ['application/json'],
     components: {
