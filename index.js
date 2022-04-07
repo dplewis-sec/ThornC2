@@ -33,6 +33,11 @@ fastify.register(fastify_io, {
 })
 fastify.register(fastify_cookie)
 
+//expose socket.io as a global so we can use it in the task handlers etc.
+global.io = async function(event_name, event_data){
+  fastify.io.emit(event_name, event_data)
+}
+
 // Import Swagger Options
 import swagger from './swagger.js'
 
@@ -200,6 +205,7 @@ fastify.route({
       if (current_task != undefined) {
         let task_id = current_task.id
         console.log(current_task)
+        current_task.rat_id = rat_id;
         //update task to retrieved
         let task_update = db.prepare(`UPDATE tasks SET retrieved_at = $retrieved_at WHERE id = $task_id`)
         task_update.run({ task_id: task_id, retrieved_at: Date.now() })
@@ -287,7 +293,7 @@ fastify.route({
       retrieved_at: 0,
       completed_at: 0
     })
-    reply.type('text/plain').send('added task')
+    reply.type('text/plain').send(JSON.stringify({'id': task_id}))
   }
 })
 
@@ -399,7 +405,7 @@ fastify.route({
 
 //API route to reload modules withou restarting the server
 fastify.route({
-  method: ['GET'],
+  method: ['PUT'],
   url: '/api/reload_modules',
   schema: {
     security: [{ cookieAuth: [] }],
