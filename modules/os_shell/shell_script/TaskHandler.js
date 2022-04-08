@@ -1,4 +1,4 @@
-//Shell Command Task Handler Constructor
+//Shell Script Task Handler Constructor
 export class TaskHandler {
   constructor(task) {
     this.task = task
@@ -11,11 +11,13 @@ export class TaskHandler {
     res.send(instruction)
   }
   taskIO = async function (req, res) {
-    console.log(`Task:${this.task.id} reponded with ${Buffer.from(req.body, 'base64').toString('utf8')}`);
+    this.task.output = Buffer.from(req.body, 'base64').toString('utf8');
+    this.task.completed_at = Date.now();
+    console.log(`Task:${this.task.id} reponded with ${this.task.output}`);
     let task_io = db.prepare(`UPDATE tasks SET (output, completed_at) = ($output, $completed_at) WHERE id = $task_id`)
-    task_io.run({ task_id: this.task.id, output: Buffer.from(req.body, 'base64').toString('utf8'), completed_at: Date.now() })
+    task_io.run({ task_id: this.task.id, output: this.task.output, completed_at: this.task.completed_at })
     res.type('text/plain').send('success')
+    io('task_complete', this.task)
     delete active_implant_handlers[this.task.id]
   }
 }
-

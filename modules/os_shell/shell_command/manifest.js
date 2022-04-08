@@ -7,7 +7,7 @@
     {
       "name": "command",
       "placeholder": "{{COMMAND}}",
-      "type": "text",
+      "type": "",
       "decription": "OS Command to run",
       "default": ""
     }
