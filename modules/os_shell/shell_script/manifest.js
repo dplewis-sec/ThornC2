@@ -8,7 +8,7 @@
       "name": "script",
       "placeholder": "{{SCRIPT}}",
       "type": "textarea",
-      "decription": "Shell Script to run",
+      "description": "Shell Script to run",
       "default": ""
     }
   ]

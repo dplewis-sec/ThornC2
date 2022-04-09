@@ -264,7 +264,7 @@ fastify.route({
     body: {
       type: 'object',
       properties: {
-        task_handler: { type: 'string' },
+        module_id: { type: 'string' },
         parameters: { type: 'object' }
       }
     },
@@ -279,6 +279,10 @@ fastify.route({
     let task_id = Math.random().toString(36).slice(2).substring(0, 6)
     let rat_id = req.params.rat_id;
     let new_task = req.body
+    //Get module task_handler by module id from the db
+    let get_task_handler = db.prepare(`SELECT task_handler FROM modules WHERE id = $module_id`) 
+    let task_handler = get_task_handler.get({ module_id: new_task.module_id })
+    console.log(task_handler.task_handler)
     let add_task = db.prepare(`
       INSERT INTO tasks (id, rat_id, module_id, task_handler, parameters, scheduled_at, retrieved_at, completed_at) 
       VALUES ($id, $rat_id, $module_id, $task_handler, $parameters, $scheduled_at, $retrieved_at, $completed_at)
@@ -287,7 +291,7 @@ fastify.route({
       id: task_id,
       rat_id: rat_id,
       module_id: 'stub',
-      task_handler: new_task.task_handler,
+      task_handler: task_handler.task_handler,
       parameters: JSON.stringify(new_task.parameters),
       scheduled_at: Date.now(),
       retrieved_at: 0,
