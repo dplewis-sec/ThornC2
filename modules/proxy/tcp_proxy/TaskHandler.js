@@ -10,6 +10,7 @@ export class TaskHandler {
     //create variable for current data chunk
     this.queue = []
     this.localsocket = null
+    this.socket_open = true
     var task_handler = this
     this.server = net.createServer(localsocket => {
       //expose socket to other functions through this.server object
@@ -45,7 +46,9 @@ export class TaskHandler {
           localsocket.remoteAddress,
           localsocket.remotePort
         );
-        task_handler.queue = []
+
+        task_handler.socket_open = false
+        task_handler.queue = Buffer.from('close')
       });
 
     })
@@ -63,15 +66,23 @@ export class TaskHandler {
         if (this.localsocket == null) {
           res.type('text/plain').send('')
         } else {
-          res.type('text/plain').send('connect')
+          if (this.socket_open) {
+            res.type('text/plain').send('connect')
+          } else {
+            this.task.output = `Closing Socket: ${this.rhost}:${this.rport}`
+            this.localsocket.end()
+            this.server.close()
+            this.task.completed_at = Date.now();
+            let task_io = db.prepare(`UPDATE tasks SET (output, completed_at) = ($output, $completed_at) WHERE id = $task_id`)
+            task_io.run({ task_id: this.task.id, output: this.task.output, completed_at: this.task.completed_at })
+            io('task_complete', this.task)
+            delete active_implant_handlers[this.task.id]
+            res.type('text/plain').send('close')
+          }
         }
       } else {
         this.localsocket.write(Buffer.from(req.body, 'base64'))
-        // this.task.output = `Closing Socket: ${this.rhost}:${this.rport}`
-        // this.task.completed_at = Date.now();
-        // let task_io = db.prepare(`UPDATE tasks SET (output, completed_at) = ($output, $completed_at) WHERE id = $task_id`)
-        // task_io.run({ task_id: this.task.id, output: this.task.output, completed_at: this.task.completed_at })
-        // io('task_complete', this.task)
+
         if (this.queue.length > 0) {
           res.type('text/plain').send(Buffer.from(this.queue).toString('base64'))
           this.queue = []
@@ -79,7 +90,7 @@ export class TaskHandler {
           res.type('text/plain').send('')
         }
       }
-      // delete active_implant_handlers[this.task.id]
+
     } else {
       if (this.queue.length > 0) {
         res.type('text/plain').send(Buffer.from(this.queue).toString('base64'))
