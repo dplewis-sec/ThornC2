@@ -9,8 +9,8 @@
         "state": {
           "type": "markdown",
           "state": {
-            "file": "C2 Design/4 - Special Implants/1 - File Explorers.md",
-            "mode": "preview",
+            "file": "C2 Design/4 - Special Implants/3 - Bridges.md",
+            "mode": "source",
             "source": true
           }
         }
@@ -69,7 +69,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "C2 Design/4 - Special Implants/1 - File Explorers.md",
+                "file": "C2 Design/4 - Special Implants/3 - Bridges.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -89,6 +89,8 @@
   },
   "active": "99556138c407ecbd",
   "lastOpenFiles": [
+    "C2 Design/4 - Special Implants/3 - Bridges.md",
+    "C2 Design/4 - Special Implants/2 - Proxies.md",
     "C2 Design/4 - Special Implants/1 - File Explorers.md",
     "C2 Design/2 - Implant Design/4 - Execution.md",
     "C2 Design/2 - Implant Design/6 - Example RATs.md",
@@ -96,8 +98,6 @@
     "C2 Design/2 - Implant Design/1 - Environment Keying.md",
     "C2 Design/2 - Implant Design/0 - Implant Design.md",
     "C2 Design/1 - Server Design/2 - Stations.md",
-    "C2 Design/1 - Server Design/1 - C2 Server.md",
-    "C2 Design/0 - Start Here/0 - Start Here.md",
-    "C2 Design/4 - Special Implants/2 - Proxies.md"
+    "C2 Design/1 - Server Design/1 - C2 Server.md"
   ]
 }
