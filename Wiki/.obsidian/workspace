@@ -9,7 +9,7 @@
         "state": {
           "type": "markdown",
           "state": {
-            "file": "C2 Design/4 - Special Implants/3 - Bridges.md",
+            "file": "C2 Design/2 - Implant Design/0 - Implant Design.md",
             "mode": "source",
             "source": true
           }
@@ -69,7 +69,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "C2 Design/4 - Special Implants/3 - Bridges.md",
+                "file": "C2 Design/2 - Implant Design/0 - Implant Design.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -89,15 +89,15 @@
   },
   "active": "99556138c407ecbd",
   "lastOpenFiles": [
+    "C2 Design/2 - Implant Design/0 - Implant Design.md",
+    "C2 Design/5 - Stagers/2 - Sea of Stagers.md",
+    "C2 Design/5 - Stagers/1 - Common Stagers.md",
+    "C2 Design/5 - Stagers/0 - Stager Design.md",
+    "C2 Design/6 - Beast Mode/Multi-Channel IO.md",
+    "C2 Design/6 - Beast Mode/Multi-Process Implants.md",
+    "C2 Design/6 - Beast Mode/Extreme Environment Keying.md",
     "C2 Design/4 - Special Implants/3 - Bridges.md",
     "C2 Design/4 - Special Implants/2 - Proxies.md",
-    "C2 Design/4 - Special Implants/1 - File Explorers.md",
-    "C2 Design/2 - Implant Design/4 - Execution.md",
-    "C2 Design/2 - Implant Design/6 - Example RATs.md",
-    "C2 Design/2 - Implant Design/2 - Encryption.md",
-    "C2 Design/2 - Implant Design/1 - Environment Keying.md",
-    "C2 Design/2 - Implant Design/0 - Implant Design.md",
-    "C2 Design/1 - Server Design/2 - Stations.md",
-    "C2 Design/1 - Server Design/1 - C2 Server.md"
+    "C2 Design/4 - Special Implants/1 - File Explorers.md"
   ]
 }
