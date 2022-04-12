@@ -34,7 +34,7 @@ fastify.register(fastify_io, {
 fastify.register(fastify_cookie)
 
 //expose socket.io as a global so we can use it in the task handlers etc.
-global.io = async function(event_name, event_data){
+global.io = async function (event_name, event_data) {
   fastify.io.emit(event_name, event_data)
 }
 
@@ -100,6 +100,20 @@ let modules_setup = db.prepare(`
   )`)
 modules_setup.run()
 
+//set up components table
+let components_setup = db.prepare(`
+  CREATE TABLE IF NOT EXISTS components (
+    id TEXT PRIMARY KEY,
+    language TEXT,
+    title TEXT,
+    description TEXT,
+    author TEXT,
+    parameters TEXT,
+    component_type TEXT,
+    component_handler TEXT
+  )`)
+components_setup.run()
+
 // Load modules
 const load_modules = async () => {
   //list folders in the modules folder
@@ -143,8 +157,60 @@ const load_modules = async () => {
   }
 }
 
+//Load components
+const load_components = async () => {
+  //list folders in the components folder
+  let components_dir = path.join(__dirname, 'components')
+  let languages = fs.readdirSync(components_dir)
+  for (const language of languages) {
+    let language_dir = path.join(components_dir, language)
+    //list subfolders in the language folder
+    let component_types = fs.readdirSync(language_dir)
+    for (const component_type of component_types) {
+      let component_type_dir = path.join(language_dir, component_type)
+      //list subfolders in the component type folder
+      let compentents = fs.readdirSync(component_type_dir)
+      for (const component of compentents) {
+        let component_dir = path.join(component_type_dir, component)
+        //import the component manifest
+        let manifest_path = path.join(component_dir, 'manifest.js')
+        console.log(`${manifest_path}`)
+        let { manifest } = await import(manifest_path)
+        console.log(manifest)
+        let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
+        //check if the component is already in the database
+        let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
+        let component_check_result = component_check.get({ component_handler: component_handler_path })
+        if (!component_check_result) {
+          let component_id = Math.random().toString(36).slice(2).substring(0, 6)
+          //add the component to the database
+          let component_insert = db.prepare(`
+          INSERT INTO components
+            (id, language, title, description, author, parameters, component_type, component_handler)
+          VALUES
+            ($id, $language, $title, $description, $author, $parameters, $component_type, $component_handler) 
+        `)
+          component_insert.run({
+            id: component_id,
+            language: language,
+            title: manifest.title,
+            description: manifest.description,
+            author: manifest.author,
+            parameters: JSON.stringify(manifest.parameters),
+            component_type: component_type,
+            component_handler: component_handler_path
+          })
+        }
+      }
+    }
+  }
+}
+
 //load modules on startup
 load_modules()
+
+//load components on startup
+load_components()
 
 //Create object to store active implant handlers
 global.active_implant_handlers = {}
@@ -280,7 +346,7 @@ fastify.route({
     let rat_id = req.params.rat_id;
     let new_task = req.body
     //Get module task_handler by module id from the db
-    let get_task_handler = db.prepare(`SELECT task_handler FROM modules WHERE id = $module_id`) 
+    let get_task_handler = db.prepare(`SELECT task_handler FROM modules WHERE id = $module_id`)
     let task_handler = get_task_handler.get({ module_id: new_task.module_id })
     console.log(task_handler.task_handler)
     let add_task = db.prepare(`
@@ -297,7 +363,7 @@ fastify.route({
       retrieved_at: 0,
       completed_at: 0
     })
-    reply.type('text/plain').send(JSON.stringify({'id': task_id}))
+    reply.type('text/plain').send(JSON.stringify({ 'id': task_id }))
   }
 })
 
@@ -328,7 +394,7 @@ fastify.route({
   }
 })
 
-//API route to get list of modules by task type
+//API route to search modules
 fastify.route({
   method: ['GET'],
   url: '/api/search/modules',
@@ -407,7 +473,88 @@ fastify.route({
   }
 })
 
-//API route to reload modules withou restarting the server
+//API route to search components
+fastify.route({
+  method: ['GET'],
+
+  url: '/api/search/components',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a list of components by language, component type, description, and title',
+    tags: ['Component'],
+    summary: 'get a list of components by language, component type, description, and title',
+    querystring: {
+      type: 'object',
+      properties: {
+        language: { type: 'string' },
+        component_type: { type: 'string' },
+        description: { type: 'string' },
+        title: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            id: { type: 'string' },
+            description: { type: 'string' }
+          }
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let language = req.query.language || ''
+    let component_type = req.query.component_type || ''
+    let description = req.query.description || ''
+    let title = req.query.title || ''
+    let get_components = db.prepare(`SELECT id, title, description FROM components WHERE language LIKE $language AND component_type LIKE $component_type AND description LIKE $description AND title LIKE $title`)
+    let components = get_components.all({ language: `%${language}%`, component_type: `%${component_type}%`, description: `%${description}%`, title: `%${title}%` })
+    reply.type('application/json').send(JSON.stringify(components))
+  }
+})
+
+//API route to get a component by id
+fastify.route({
+  method: ['GET'],  
+  url: '/api/components/:component_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a component by id',
+    tags: ['Component'],
+    summary: 'get a component by id',
+    params: {
+      type: 'object',
+      properties: {
+        component_id: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          description: { type: 'string' },
+          author: { type: 'string' },
+          parameters: { type: 'string' }
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let component_id = req.params.component_id
+    let get_component = db.prepare(`SELECT id, title, description, author, parameters FROM components WHERE id = $component_id`)
+    let component = get_component.get({ component_id: component_id })
+    reply.type('application/json').send(JSON.stringify(component))
+  }
+})
+
+//API route to reload modules without restarting the server
 fastify.route({
   method: ['PUT'],
   url: '/api/reload_modules',
