@@ -52,6 +52,7 @@ global.db = new Database('./db/nest.db', { verbose: console.log })
 let implant_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS implants (
     id TEXT PRIMARY KEY,
+    notes TEXT,
     code TEXT,
     language TEXT,
     task_type TEXT
@@ -234,6 +235,36 @@ fastify.route({
     //Get a list of active RATs that have been seen in the last 15 minutes
     let rats = db.prepare(`SELECT * FROM rats WHERE last_seen > ?`).all(Date.now() - 15 * 60 * 1000)  //15 minutes
     reply.type('application/json').send(rats)
+  }
+})
+
+//API route to get info for a rat by id
+fastify.route({
+  method: ['GET'],
+  url: '/api/rats/:rat_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get info for a rat by id',
+    tags: ['Rat'],
+    summary: 'get info for a rat by id',
+    params: {
+      type: 'object',
+      properties: {
+        rat_id: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    //Get the rat info
+    let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats INNER JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(req.params.rat_id)
+    console.log(rat_info)
+    reply.type('text/plaintext').send(JSON.stringify(rat_info))
   }
 })
 
@@ -586,6 +617,77 @@ fastify.route({
     let { ComponentHandler } = await import(component.component_handler)
     let component_handler = new ComponentHandler(component)
     component_handler.generateComponent(req, reply)
+  }
+})
+
+//API route to save an implant to the db
+fastify.route({
+  method: ['POST'],
+  url: '/api/implant/save',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Save an implant to the db',
+    tags: ['Implant'],
+    summary: 'save an implant to the db',
+    body: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        notes: { type: 'string' },
+        code: { type: 'string' },
+        language: { type: 'string' },
+        task_type: { type: 'string' },
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    //add implant to db
+    let add_implant = db.prepare(`INSERT INTO implants (id, notes, code, language, task_type) VALUES ($id, $notes, $code, $language, $task_type)`)
+    add_implant.run({ id: req.body.id, notes: req.body.notes, code: req.body.code, language: req.body.language, task_type: req.body.task_type })
+    reply.type('application/json').send(JSON.stringify({ id: implant_id }))
+  }
+})
+
+//API route to search implants
+fastify.route({
+  method: ['GET'],
+  url: '/api/search/implants',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a list of implants by language, task type, and notes',
+    tags: ['Implant'],
+    summary: 'get a list of implants by language, task type, and notes',
+    querystring: {
+      type: 'object',
+      properties: {
+        language: { type: 'string' },
+        task_type: { type: 'string' },
+        notes: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object'
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let language = req.query.language || ''
+    let task_type = req.query.task_type || ''
+    let notes = req.query.notes || ''
+    let get_implants = db.prepare(`SELECT id, notes, language, task_type FROM implants WHERE language LIKE $language AND task_type LIKE $task_type AND notes LIKE $notes`)
+    let implants = get_implants.all({ language: `%${language}%`, task_type: `%${task_type}%`, notes: `%${notes}%` })
+    reply.type('application/json').send(JSON.stringify(implants))
   }
 })
 
