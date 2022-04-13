@@ -169,8 +169,8 @@ const load_components = async () => {
     for (const component_type of component_types) {
       let component_type_dir = path.join(language_dir, component_type)
       //list subfolders in the component type folder
-      let compentents = fs.readdirSync(component_type_dir)
-      for (const component of compentents) {
+      let components = fs.readdirSync(component_type_dir)
+      for (const component of components) {
         let component_dir = path.join(component_type_dir, component)
         //import the component manifest
         let manifest_path = path.join(component_dir, 'manifest.js')
@@ -512,8 +512,8 @@ fastify.route({
     let component_type = req.query.component_type || ''
     let description = req.query.description || ''
     let title = req.query.title || ''
-    let get_components = db.prepare(`SELECT id, title, description FROM components WHERE language LIKE $language AND component_type LIKE $component_type AND description LIKE $description AND title LIKE $title`)
-    let components = get_components.all({ language: `%${language}%`, component_type: `%${component_type}%`, description: `%${description}%`, title: `%${title}%` })
+    let get_components = db.prepare(`SELECT id, title, description FROM components WHERE language LIKE $language AND component_type = $component_type AND description LIKE $description AND title LIKE $title`)
+    let components = get_components.all({ language: `%${language}%`, component_type: `${component_type}`, description: `%${description}%`, title: `%${title}%` })
     reply.type('application/json').send(JSON.stringify(components))
   }
 })
@@ -551,6 +551,41 @@ fastify.route({
     let get_component = db.prepare(`SELECT id, title, description, author, parameters FROM components WHERE id = $component_id`)
     let component = get_component.get({ component_id: component_id })
     reply.type('application/json').send(JSON.stringify(component))
+  }
+})
+
+//API route to generate a component based on a component id and supplied parameters
+fastify.route({
+  method: ['POST'],
+  url: '/api/components/:component_id/generate',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Generate a component based on a component id and supplied parameters',
+    tags: ['Component'],
+    summary: 'generate a component based on a component id and supplied parameters',
+    params: {
+      type: 'object',
+      properties: {
+        parameters: { type: 'object' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+
+    }
+  },
+  handler: async function (req, reply) {
+    let component_id = req.params.component_id
+    let parameters = req.body
+    let get_component = db.prepare(`SELECT * FROM components WHERE id = $component_id`)
+    let component = get_component.get({ component_id: component_id })
+    component.parameters = parameters
+    let { ComponentHandler } = await import(component.component_handler)
+    let component_handler = new ComponentHandler(component)
+    component_handler.generateComponent(req, reply)
   }
 })
 
