@@ -2,7 +2,7 @@
   "title": "File Explorer UP",
   "task_type": "file_explorer",
   "author": "ph3eds",
-  "description": "This module is to upload a file to a file explorer implant",
+  "description": "Upload a file to a file explorer implant",
   "parameters":[
    {
       "name": "path",

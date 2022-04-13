@@ -2,7 +2,7 @@
   "title": "File Explorer CD",
   "task_type": "file_explorer",
   "author": "ph3eds",
-  "description": "This module is to change pwd on a file explorer implant",
+  "description": "Change pwd on a file explorer implant",
   "parameters":[
    {
       "name": "path",

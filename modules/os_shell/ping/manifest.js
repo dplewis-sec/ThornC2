@@ -2,7 +2,7 @@
   "title": "Ping",
   "task_type": "os_shell",
   "author": "ph3eds",
-  "description": "This module is to demo a very basic module with multiple params.",
+  "description": "Demo a very basic module with multiple params.",
   "parameters":[
     {
       "name": "count",

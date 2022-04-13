@@ -241,7 +241,7 @@ fastify.route({
 //API route to get info for a rat by id
 fastify.route({
   method: ['GET'],
-  url: '/api/rats/:rat_id',
+  url: '/api/rats/:rat_id/info',
   schema: {
     security: [{ cookieAuth: [] }],
     description: 'Get info for a rat by id',
@@ -462,7 +462,7 @@ fastify.route({
     let description = req.query.description || ''
     let title = req.query.title || ''
     console.log(task_type)
-    let get_modules = db.prepare(`SELECT id, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
+    let get_modules = db.prepare(`SELECT id, task_type, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
     let modules = get_modules.all({ task_type: `%${task_type}%`, description: `%${description}%`, title: `%${title}%` })
     reply.type('application/json').send(JSON.stringify(modules))
   }

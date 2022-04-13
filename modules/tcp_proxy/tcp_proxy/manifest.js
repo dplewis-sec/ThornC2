@@ -1,8 +1,8 @@
  const manifest = {
   "title": "TCP Port Forwarding Proxy",
-  "task_type": "file_explorer",
+  "task_type": "tcp_proxy",
   "author": "ph3eds",
-  "description": "This module binds a local port on the C2 server, and directs traffic on that port to a designated destination host and port. Similar to ssh -L.",
+  "description": "Binds a local port on the C2 server, and directs traffic on that port to a designated destination host and port. Similar to ssh -L.",
   "parameters":[
    {
       "name": "lport",
