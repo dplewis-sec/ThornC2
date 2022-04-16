@@ -4,8 +4,9 @@ export class TaskHandler {
     this.task = task
   }
   getTask = async function (req, res) {
+    let path = JSON.parse(this.task.parameters).path
     //add our task id to the payload
-    let instruction = `${this.task.id}:ls`
+    let instruction = `${this.task.id}:ls:${Buffer.from(path).toString('base64')}`
     res.send(instruction)
   }
   taskIO = async function (req, res) {
@@ -15,7 +16,7 @@ export class TaskHandler {
     let task_io = db.prepare(`UPDATE tasks SET (output, completed_at) = ($output, $completed_at) WHERE id = $task_id`)
     task_io.run({ task_id: this.task.id, output: this.task.output, completed_at: this.task.completed_at })
     res.type('text/plain').send('success')
-    io('task_complete', this.task)
+    io('file_explorer_ls_output', this.task)
     delete active_implant_handlers[this.task.id]
   }
 }

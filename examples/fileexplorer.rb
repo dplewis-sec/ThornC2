@@ -60,7 +60,8 @@ while true
       $pwd = path
       @channel.task_io("#{task_id}:#{Base64.encode64($pwd)}")
     elsif(verb == 'ls') then
-      output = `ls -al #{$pwd}`.strip!
+      path = task.split(':')[2]
+      output = `ls -al "#{Base64.decode64(path)}"`.strip!
       @channel.task_io("#{task_id}:#{Base64.encode64(output)}")
     elsif(verb == 'up') then
       path = Base64.decode64(task.split(':')[2])
