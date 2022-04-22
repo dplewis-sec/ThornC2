@@ -25,7 +25,7 @@ class Channel
   def initialize()
     @server = envkey()
     @crypto = Crypto.new
-    imp_id = 'demo1'
+    imp_id = 'implant1'
     user = ENV["USER"]
     comp = Socket.gethostname
     dom = Socket.gethostname

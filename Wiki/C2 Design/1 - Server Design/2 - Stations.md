@@ -1,7 +1,7 @@
 ## Stations
 Stations are API servers that simply facilitate ingress and egress for active RATs. RATs communicate with Stations over "Channels". 
 
-For example, if you bought "mysneakyc2.io", you could set up a Station that leverages <https://blog.mysneakyc2.io/> for HTTP(S) GET and POST methods to ingress and egress data. This would be a traditional HTTPS Channel. 
+For example, if you bought "mysneakyc2.io", you could set up a Station that leverages "https://blog.mysneakyc2.io/" for HTTP(S) GET and POST methods to ingress and egress data. This would be a traditional HTTPS Channel. 
 
 You could also set up an authoritative DNS server for the same domain and run another Station to create a DNS Channel, or set an MX record on the domain and create a SMTP Channel, etc. 
 

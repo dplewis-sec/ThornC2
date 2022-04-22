@@ -7,7 +7,6 @@ As mentioned in the section on Agent design, our modules should deliver instruct
 		- PE - Windows
 		- ELF - Linux
 	- Shellcode
-	- Assembly
 - Intermediate Language - Requires correct "Runtime" to process instructions.
 	- .NET Assemblies
 	- "Compiled" Java

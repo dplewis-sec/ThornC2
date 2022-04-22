@@ -28,7 +28,7 @@ class Crypto
 end
 ```
 
-For testing, it is easy to just use Base64 instead of encyption, but make sure to use actual encryption on campaigns!
+For testing, it is easy to just use Base64 instead of encryption, but make sure to use actual encryption on campaigns!
 
 Base64 Example:
 ```ruby
