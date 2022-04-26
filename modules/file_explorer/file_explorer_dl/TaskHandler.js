@@ -26,7 +26,7 @@ export class TaskHandler {
       this.task.completed_at = Date.now();
       let task_io = db.prepare(`UPDATE tasks SET (output, completed_at) = ($output, $completed_at) WHERE id = $task_id`)
       task_io.run({ task_id: this.task.id, output: this.task.output, completed_at: this.task.completed_at })
-      io('task_complete', this.task)
+      io('download_complete', this.task)
       delete active_implant_handlers[this.task.id]
     }
     res.type('text/plain').send('success')

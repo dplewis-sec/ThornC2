@@ -49,6 +49,18 @@ fastify.register(fastify_oas, swagger)
 import Database from 'better-sqlite3'
 global.db = new Database('./db/nest.db', { verbose: console.log })
 
+//create stations table
+let station_setup = db.prepare(`
+  CREATE TABLE IF NOT EXISTS stations (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    language TEXT,
+    code TEXT
+  )
+`)
+station_setup.run()
+
+//create implants table
 let implant_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS implants (
     id TEXT PRIMARY KEY,
@@ -60,6 +72,7 @@ let implant_setup = db.prepare(`
 `)
 implant_setup.run()
 
+//creat rats table
 let rat_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS rats (
     id TEXT PRIMARY KEY,
@@ -73,6 +86,7 @@ let rat_setup = db.prepare(`
 `)
 rat_setup.run()
 
+//create tasks table
 let task_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY,
@@ -216,6 +230,48 @@ load_components()
 //Create object to store active implant handlers
 global.active_implant_handlers = {}
 
+//API route to add a new station
+fastify.route({
+  method: 'POST',
+  url: '/api/station/save',
+  schema: {
+    body: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        language: { type: 'string' },
+        code: { type: 'string' },
+      }
+    }
+  },
+  handler: async (request, reply) => {
+    let { name, language, code } = request.body
+    let station_id = Math.random().toString(36).slice(2).substring(0, 6)
+    let station_insert = db.prepare(`
+      INSERT INTO stations
+        (id, name, language, code)
+      VALUES
+        ($id, $name, $language, $code)
+    `)
+    station_insert.run({id: station_id, name: name, language: language, code: code})
+    reply.send({
+      success: true,
+      message: 'Station added successfully',
+      station_id: station_id
+    })
+  }
+})
+
+//API route to list stations
+fastify.route({
+  method: 'GET',
+  url: '/api/stations',
+  handler: async (request, reply) => {
+    let stations = db.prepare(`SELECT * FROM stations`).all()
+    reply.send(stations)
+  } 
+})
+
 fastify.route({
   method: ['GET'],
   url: '/api/rats',
@@ -268,7 +324,6 @@ fastify.route({
   }
 })
 
-
 fastify.route({
   method: ['GET'],
   url: '/api/rats/:rat_info/get_task',
@@ -318,10 +373,9 @@ fastify.route({
       let new_rat = db.prepare(`INSERT INTO rats (id, imp_id, domain, host, user, first_seen, last_seen) VALUES ($rat_id, $imp_id, $domain, $host, $user, $first_seen, $last_seen)`)
       let first_seen = new Date().getTime()
       let last_seen = first_seen
+      new_rat.run({ rat_id, imp_id, domain, host, user, first_seen, last_seen })
       //emit new_rat event
       fastify.io.emit('new_rat', { id: rat_id, imp_id: imp_id, domain: domain, host: host, user: user, first_seen: first_seen, last_seen: last_seen })
-      new_rat.run({ rat_id, imp_id, domain, host, user, first_seen, last_seen })
-      console.log(`New rat ${rat_info}`)
       reply.type('text/plain').send('')
     }
   }
@@ -551,7 +605,7 @@ fastify.route({
 
 //API route to get a component by id
 fastify.route({
-  method: ['GET'],  
+  method: ['GET'],
   url: '/api/components/:component_id',
   schema: {
     security: [{ cookieAuth: [] }],
