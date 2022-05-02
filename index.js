@@ -72,6 +72,18 @@ let implant_setup = db.prepare(`
 `)
 implant_setup.run()
 
+//create stagers table
+let stager_setup = db.prepare(`
+  CREATE TABLE IF NOT EXISTS stagers (
+    id TEXT PRIMARY KEY,
+    code TEXT,
+    implant_name TEXT,
+    stager_name TEXT,
+    file_type TEXT
+    )
+`)
+stager_setup.run()
+
 //creat rats table
 let rat_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS rats (
@@ -125,9 +137,27 @@ let components_setup = db.prepare(`
     author TEXT,
     parameters TEXT,
     component_type TEXT,
-    component_handler TEXT
+    component_handler TEXT,
+    mitre TEXT,
+    reference_links TEXT
   )`)
 components_setup.run()
+
+//set up stager_components table
+let stager_components_setup = db.prepare(`
+  CREATE TABLE IF NOT EXISTS stager_components (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    file_type TEXT,
+    payload_type TEXT,
+    author TEXT,
+    description TEXT,
+    parameters TEXT,
+    stager_component_handler TEXT,
+    mitre TEXT,
+    reference_links TEXT
+  )`)
+stager_components_setup.run()
 
 // Load modules
 const load_modules = async () => {
@@ -145,7 +175,6 @@ const load_modules = async () => {
       let task_hander_path = path.join(module_dir, 'TaskHandler.js')
       console.log(`${manifest_path}`)
       let { manifest } = await import(manifest_path)
-      console.log(manifest)
       //check if the module is already in the database
       let module_check = db.prepare(`SELECT * FROM modules WHERE task_handler = $task_handler`)
       let module_check_result = module_check.get({ task_handler: task_hander_path })
@@ -191,7 +220,6 @@ const load_components = async () => {
         let manifest_path = path.join(component_dir, 'manifest.js')
         console.log(`${manifest_path}`)
         let { manifest } = await import(manifest_path)
-        console.log(manifest)
         let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
         //check if the component is already in the database
         let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
@@ -201,9 +229,9 @@ const load_components = async () => {
           //add the component to the database
           let component_insert = db.prepare(`
           INSERT INTO components
-            (id, language, title, description, author, parameters, component_type, component_handler)
+            (id, language, title, description, author, parameters, component_type, component_handler, mitre, reference_links)
           VALUES
-            ($id, $language, $title, $description, $author, $parameters, $component_type, $component_handler) 
+            ($id, $language, $title, $description, $author, $parameters, $component_type, $component_handler, $mitre, $reference_links)
         `)
           component_insert.run({
             id: component_id,
@@ -213,11 +241,63 @@ const load_components = async () => {
             author: manifest.author,
             parameters: JSON.stringify(manifest.parameters),
             component_type: component_type,
-            component_handler: component_handler_path
+            component_handler: component_handler_path,
+            mitre: JSON.stringify(manifest.mitre),
+            reference_links: JSON.stringify(manifest.references)
           })
         }
       }
     }
+  }
+}
+
+//load stager components
+const load_stager_components = async () => {
+  //list folders in the stager components folder
+  let stager_components_dir = path.join(__dirname, 'stager_components')
+  let stager_components_payload_types = fs.readdirSync(stager_components_dir)
+  for (const payload_type of stager_components_payload_types) {
+    let payload_type_dir = path.join(stager_components_dir, payload_type)
+    //list subfolders in the payload type folder
+    let stager_file_types = fs.readdirSync(payload_type_dir)
+    for (const stager_file_type of stager_file_types) {
+      let stager_file_type_dir = path.join(payload_type_dir, stager_file_type)
+      //list subfolders in the stager file type folder
+      let stager_components = fs.readdirSync(stager_file_type_dir)
+      for (const stager_component of stager_components) {
+        let stager_component_dir = path.join(stager_file_type_dir, stager_component)  
+        //import the stager component manifest
+        let manifest_path = path.join(stager_component_dir, 'manifest.js')
+        console.log(`${manifest_path}`)
+        let { manifest } = await import(manifest_path)
+        let stager_component_handler_path = path.join(stager_component_dir, 'StagerHandler.js')
+        //check if the stager component is already in the database
+        let stager_component_check = db.prepare(`SELECT * FROM stager_components WHERE stager_component_handler = $stager_component_handler`)
+        let stager_component_check_result = stager_component_check.get({ stager_component_handler: stager_component_handler_path })
+        if (!stager_component_check_result) {
+          let stager_component_id = Math.random().toString(36).slice(2).substring(0, 6)
+          //add the stager component to the database
+          let stager_component_insert = db.prepare(`
+          INSERT INTO stager_components
+            (id, payload_type, file_type, title, description, author, parameters, stager_component_handler, mitre, reference_links)
+          VALUES
+            ($id, $payload_type, $file_type, $title, $description, $author, $parameters, $stager_component_handler, $mitre, $reference_links)
+          `)
+          stager_component_insert.run({
+            id: stager_component_id,
+            payload_type: manifest.payload_type,
+            file_type: manifest.file_type,
+            title: manifest.title,
+            description: manifest.description,
+            author: manifest.author,
+            parameters: JSON.stringify(manifest.parameters),
+            stager_component_handler: stager_component_handler_path,
+            mitre: JSON.stringify(manifest.mitre),
+            reference_links: JSON.stringify(manifest.references)
+          })
+        }
+      }
+    } 
   }
 }
 
@@ -227,6 +307,9 @@ load_modules()
 //load components on startup
 load_components()
 
+//load stager components on startup
+load_stager_components()
+
 //Create object to store active implant handlers
 global.active_implant_handlers = {}
 
@@ -235,6 +318,10 @@ fastify.route({
   method: 'POST',
   url: '/api/station/save',
   schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Save a Station',
+    tags: ['Stations'],
+    summary: 'Save Station Code',
     body: {
       type: 'object',
       properties: {
@@ -266,6 +353,18 @@ fastify.route({
 fastify.route({
   method: 'GET',
   url: '/api/stations',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a list of Stations',
+    tags: ['Stations'],
+    summary: 'Get a list of Stations',
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array'
+      }
+    }
+  },
   handler: async (request, reply) => {
     let stations = db.prepare(`SELECT * FROM stations`).all()
     reply.send(stations)
@@ -342,7 +441,6 @@ fastify.route({
   handler: async function (req, reply) {
     let rat_info = Buffer.from(req.params.rat_info, 'base64').toString('utf8')
     let [rat_id, imp_id, user, host, domain] = [...rat_info.split(':')]
-    console.log(rat_id)
     //Check if rat already exists
     let rat_check = db.prepare(`SELECT * FROM rats WHERE id = $rat_id`)
     let rat_check_result = rat_check.get({ rat_id })
@@ -356,7 +454,6 @@ fastify.route({
       let current_task = get_current_task.get({ rat_id: rat_id })
       if (current_task != undefined) {
         let task_id = current_task.id
-        console.log(current_task)
         current_task.rat_id = rat_id;
         //update task to retrieved
         let task_update = db.prepare(`UPDATE tasks SET retrieved_at = $retrieved_at WHERE id = $task_id`)
@@ -433,7 +530,6 @@ fastify.route({
     //Get module task_handler by module id from the db
     let get_task_handler = db.prepare(`SELECT task_handler FROM modules WHERE id = $module_id`)
     let task_handler = get_task_handler.get({ module_id: new_task.module_id })
-    console.log(task_handler.task_handler)
     let add_task = db.prepare(`
       INSERT INTO tasks (id, rat_id, module_id, task_handler, parameters, scheduled_at, retrieved_at, completed_at) 
       VALUES ($id, $rat_id, $module_id, $task_handler, $parameters, $scheduled_at, $retrieved_at, $completed_at)
@@ -515,7 +611,6 @@ fastify.route({
     let task_type = req.query.task_type || ''
     let description = req.query.description || ''
     let title = req.query.title || ''
-    console.log(task_type)
     let get_modules = db.prepare(`SELECT id, task_type, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
     let modules = get_modules.all({ task_type: `%${task_type}%`, description: `%${description}%`, title: `%${title}%` })
     reply.type('application/json').send(JSON.stringify(modules))
@@ -745,6 +840,36 @@ fastify.route({
   }
 })
 
+//API to get saved Implant by id
+fastify.route({
+  method: ['GET'],
+  url: '/api/implant/:implant_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a saved implant by id',
+    tags: ['Implant'],
+    summary: 'get a saved implant by id',
+    params: {
+      type: 'object',
+      properties: {
+        implant_id: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'object',
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let implant_id = req.params.implant_id
+    let get_implant = db.prepare(`SELECT * FROM implants WHERE id = $implant_id`)
+    let implant = get_implant.get({ implant_id: implant_id })
+    reply.type('application/json').send(JSON.stringify(implant))
+  }
+})
+
 //API route to reload modules without restarting the server
 fastify.route({
   method: ['PUT'],
@@ -766,6 +891,168 @@ fastify.route({
     reply.type('text/plain').send('reloaded modules')
   }
 })
+
+//API route to search stager components
+fastify.route({
+  method: ['GET'],
+  url: '/api/search/stager_components',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a list of stager components by payload type, file type, and description',
+    tags: ['Stager'],
+    summary: 'get a list of stager components by payload type, file type, and description',
+    querystring: {
+      type: 'object',
+      properties: {
+        payload_type: { type: 'string' },
+        file_type: { type: 'string' },
+        description: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object'
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let payload_type = req.query.payload_type || ''
+    let file_type = req.query.file_type || ''
+    let description = req.query.description || ''
+    let get_stager_components = db.prepare(`SELECT id, title, payload_type, file_type, description FROM stager_components WHERE payload_type LIKE $payload_type AND file_type LIKE $file_type AND description LIKE $description`)
+    let stager_components = get_stager_components.all({ payload_type: `%${payload_type}%`, file_type: `%${file_type}%`, description: `%${description}%` })
+    reply.type('application/json').send(JSON.stringify(stager_components))
+  }
+})
+
+//API route to get a stager component by id
+fastify.route({
+  method: ['GET'],
+  url: '/api/stager_component/:component_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a stager component by id',
+    tags: ['Stager'],
+    summary: 'get a stager component by id',
+    params: {
+      type: 'object',
+      properties: {
+        component_id: { type: 'string' }
+
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+
+        type: 'object'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let component_id = req.params.component_id
+    let get_stager_component = db.prepare(`SELECT id, title, payload_type, file_type, author, description, parameters, mitre, reference_links FROM stager_components WHERE id = $component_id`)
+    let stager_component = get_stager_component.get({ component_id: component_id })
+    reply.type('application/json').send(JSON.stringify(stager_component))
+  }
+})
+
+//API route to generate a stager based on supplied parameters
+fastify.route({
+  method: ['POST'],
+  url: '/api/stager_components/:stager_component_id/generate',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Generate a stager based on supplied parameters',
+    tags: ['Stager'],
+    summary: 'generate a stager based on supplied parameters',
+    params: {
+      type: 'object',
+      properties: {
+        stager_component_id: { type: 'string' }
+      }
+    },
+    body: {
+      type: 'object',
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let stager_component_id = req.params.stager_component_id
+    let stager_component = db.prepare(`SELECT * FROM stager_components WHERE id = $stager_component_id`).get({ stager_component_id: stager_component_id })
+    stager_component.parameters = req.body
+    let stager_handler_path = stager_component.stager_component_handler
+    let { StagerHandler } = await import(stager_handler_path)
+    let stager_handler = new StagerHandler(stager_component)
+    stager_handler.generateStager(req, reply)
+  }
+})
+
+//API route to save a stager
+fastify.route({
+  method: ['POST'],
+  url: '/api/stager/save',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Save a stager',
+    tags: ['Stager'],
+    summary: 'save a stager',
+    body: {
+      type: 'object',
+      properties: {
+        code: { type: 'string' },
+        implant_name: { type: 'string' },
+        stager_name: { type: 'string' },
+        file_type: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'string'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let code = req.body.code
+    let implant_name = req.body.implant_name
+    let stager_name = req.body.stager_name
+    let file_type = req.body.file_type
+    let stager_id = Math.random().toString(36).slice(2).substring(0, 6)
+    let save_stager = db.prepare(`INSERT INTO stagers (id, code, implant_name, stager_name, file_type) VALUES ($id, $code, $implant_name, $stager_name, $file_type)`) 
+    save_stager.run({ id: stager_id, code: code, implant_name: implant_name, stager_name: stager_name, file_type: file_type })
+    reply.type('application/json').send(JSON.stringify({ id: stager_id }))
+  }
+})
+
+//API route to list stagers
+fastify.route({
+  method: ['GET'],
+  url: '/api/stagers',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'List stagers',
+    tags: ['Stager'],
+    summary: 'list stagers',
+    querystring: {
+      type: 'object',
+    }
+  },
+  handler: async function (req, reply) {
+    let stagers = db.prepare(`SELECT * FROM stagers`).all()
+    reply.type('application/json').send(JSON.stringify(stagers))
+  }
+})
+
 
 fastify.ready(function (err) {
   if (err) throw err

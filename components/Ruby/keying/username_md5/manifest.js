@@ -3,6 +3,8 @@
   "component_type": "keying",
   "author": "ph3eds",
   "description": "Demo keying based on MD5 hash of username. Station is only base64 encoded for demo.",
+  "mitre": ["T1497.001"],
+  "references": ["https://attack.mitre.org/techniques/T1497/001/"],
   "parameters":[
     {
       "name": "username",

@@ -9,7 +9,7 @@
         "state": {
           "type": "markdown",
           "state": {
-            "file": "C2 Design/5 - Stagers/2 - Sea of Stagers.md",
+            "file": "C2 Design/5 - Stagers/0 - Stager Design.md",
             "mode": "preview",
             "source": true
           }
@@ -69,7 +69,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "C2 Design/5 - Stagers/2 - Sea of Stagers.md",
+                "file": "C2 Design/5 - Stagers/0 - Stager Design.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -89,15 +89,15 @@
   },
   "active": "99556138c407ecbd",
   "lastOpenFiles": [
-    "C2 Design/5 - Stagers/2 - Sea of Stagers.md",
-    "C2 Design/5 - Stagers/1 - Common Stagers.md",
     "C2 Design/5 - Stagers/0 - Stager Design.md",
+    "C2 Design/5 - Stagers/1 - Common Stagers.md",
+    "C2 Design/1 - Server Design/2 - Stations.md",
+    "C2 Design/1 - Server Design/1 - C2 Server.md",
+    "C2 Design/1 - Server Design/0 - Server Design.md",
     "C2 Design/4 - Special Implants/1 - File Explorers.md",
-    "C2 Design/4 - Special Implants/0 - Special Implants.md",
-    "C2 Design/0 - Start Here/0 - Start Here.md",
     "C2 Design/4 - Special Implants/2 - Proxies.md",
-    "C2 Design/3 - Module Design/1 - Module Components.md",
-    "C2 Design/4 - Special Implants/3 - Bridges.md",
-    "C2 Design/3 - Module Design/2 - Entry Points.md"
+    "C2 Design/5 - Stagers/2 - Sea of Stagers.md",
+    "C2 Design/4 - Special Implants/0 - Special Implants.md",
+    "C2 Design/0 - Start Here/0 - Start Here.md"
   ]
 }
