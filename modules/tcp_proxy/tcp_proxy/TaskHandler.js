@@ -7,6 +7,10 @@ export class TaskHandler {
     this.lport = JSON.parse(this.task.parameters).lport
     this.rhost = JSON.parse(this.task.parameters).rhost
     this.rport = JSON.parse(this.task.parameters).rport
+    let display = `TCP Proxy Target ${this.rhost} Port: ${this.rport}`
+    let task_display = db.prepare(`UPDATE tasks SET display = $display WHERE id = $task_id`)
+    task_display.run({ task_id: this.task.id, display: display})
+    this.task.display = display
     //create variable for current data chunk
     this.queue = []
     this.localsocket = null

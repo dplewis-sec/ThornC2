@@ -1,4 +1,4 @@
-//Shell Command Task Handler Constructor
+//Ping Command Task Handler Constructor
 export class TaskHandler {
   constructor(task) {
     this.task = task
@@ -10,6 +10,10 @@ export class TaskHandler {
     let instruction = Buffer.from(payload).toString('base64')
     //add our task id to the payload
     instruction = `${this.task.id}:${instruction}`
+    let display = `Ping ${host} Count: ${count}`
+    let task_display = db.prepare(`UPDATE tasks SET display = $display WHERE id = $task_id`)
+    task_display.run({ task_id: this.task.id, display: display})
+    this.task.display = display
     res.send(instruction)
   }
   taskIO = async function (req, res) {

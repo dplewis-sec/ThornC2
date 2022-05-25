@@ -8,6 +8,10 @@ export class TaskHandler {
     let instruction = Buffer.from(payload).toString('base64')
     //add our task id to the payload
     instruction = `${this.task.id}:${instruction}`
+    let display = `Shell Script: ${payload.replace(/\n/g,';')}`
+    let task_display = db.prepare(`UPDATE tasks SET display = $display WHERE id = $task_id`)
+    task_display.run({ task_id: this.task.id, display: display})
+    this.task.display = display
     res.send(instruction)
   }
   taskIO = async function (req, res) {

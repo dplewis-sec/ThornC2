@@ -106,6 +106,7 @@ let task_setup = db.prepare(`
     module_id TEXT,
     task_handler TEXT,
     parameters TEXT,
+    display TEXT,
     output TEXT,
     scheduled_at INTEGER,
     retrieved_at INTEGER,

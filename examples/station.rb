@@ -24,7 +24,7 @@ class Crypto
   end
 end
 
-server = WEBrick::HTTPServer.new :Port => 8080
+server = WEBrick::HTTPServer.new :Port => 8080, :BindAddress => "0.0.0.0"
 
 class RestServlet < HTTPServlet::AbstractServlet
   def initialize(*args)
