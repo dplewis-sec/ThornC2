@@ -163,7 +163,7 @@ stager_components_setup.run()
 // Load modules
 const load_modules = async () => {
   //list folders in the modules folder
-  let modules_dir = path.join(__dirname, 'modules')
+  let modules_dir = path.join(__dirname, 'code_snippets/modules')
   let task_types = fs.readdirSync(modules_dir)
   for (const task_type of task_types) {
     let task_type_dir = path.join(modules_dir, task_type)
@@ -205,7 +205,7 @@ const load_modules = async () => {
 //Load components
 const load_components = async () => {
   //list folders in the components folder
-  let components_dir = path.join(__dirname, 'components')
+  let components_dir = path.join(__dirname, 'code_snippets/implants_and_stations')
   let languages = fs.readdirSync(components_dir)
   for (const language of languages) {
     let language_dir = path.join(components_dir, language)
@@ -255,7 +255,7 @@ const load_components = async () => {
 //load stager components
 const load_stager_components = async () => {
   //list folders in the stager components folder
-  let stager_components_dir = path.join(__dirname, 'stager_components')
+  let stager_components_dir = path.join(__dirname, 'code_snippets/stagers')
   let stager_components_payload_types = fs.readdirSync(stager_components_dir)
   for (const payload_type of stager_components_payload_types) {
     let payload_type_dir = path.join(stager_components_dir, payload_type)
