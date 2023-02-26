@@ -2,6 +2,8 @@ import fs from "fs"
 import stream from "stream"
 import path from 'path'
 const __dirname = path.resolve()
+import * as dotenv from 'dotenv'
+dotenv.config()
 import Fastify from 'fastify'
 import fastify_oas from 'fastify-oas'
 import fastify_cookie from 'fastify-cookie'
@@ -12,7 +14,8 @@ const fastify = Fastify({
 })
 
 //read .env file for API_KEY entry
-const API_KEY = fs.readFileSync('.env').toString().split("=")[1].trim()
+const API_KEY = process.env.API_KEY
+const SOCKET_KEY = process.env.SOCKET_KEY
 
 //authentication hook
 fastify.addHook('preHandler', (req, reply, done) => {
@@ -1083,7 +1086,7 @@ fastify.ready(function (err) {
   //Add auth to make sure arbitrary clients can't listen in on these events
   fastify.io.use((socket, next) => {
     const token = socket.handshake.auth.token;
-    if(token === "abc"){
+    if(token === SOCKET_KEY){
       next()
     }else{
       next(new Error("thou shall not pass"));
