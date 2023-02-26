@@ -1,12 +1,14 @@
 ## Stager Design
 Stagers are files or CLI "one-liners" that are used to execute an Implant. Like Implants, Stagers need to include an exection strategy, and should include some level of environment keying. Unlike Implants, Stagers do not need to maintain ongoing communication with a Station/C2, and therefore, we do not need to worry about implementing Channel or Cryptography in our Stagers. In this way, you can think of Stagers like a very bare bones, single instruction Implant. 
 
+NOTE: You don't always need to use a Stager! If you can get your Implant on the system and kick off execution without a Stager, then staging is an unneeded step.
+
 Stagers are useful in a couple of scenarios:
 
 - Initial execution is limited, either in complexity, or payload size.
 - The target system only allows execution of a limited set of file types.
 
-For example, if we have sysadmin credentials on a MsSQL instance, we can execute arbitrary OS commands with xp_dritree, but we will likely want to run more complex instructions, like performing a Potato type attack for privilege escalation. To do that, we can create a HTA or PS1 stager that we can load and execute with simple one-liners.
+For example, if we have sysadmin credentials on a MsSQL instance, we can execute arbitrary OS commands with xp_dritree, but we will likely want to run more complex instructions, like performing a Potato type attack for privilege escalation. To do that, we can create a HTA or PS1 stager that we can load and execute with simple one-liners and stage a more feature rich Implant.
 
 In our second scenario, we may find that our target systems are hardened against running arbitrary .EXE files. In this case, we can often use an approved file type (.HTA, .ISO, .JS, .VBA, .VBS, etc.) to execute Implants that would normally have an EXE extention. For example, using a JSCript Stager to load a C# .EXE Implant through techniques like [DotNetToJScript](https://github.com/tyranid/DotNetToJScript).
 

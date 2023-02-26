@@ -11,7 +11,29 @@ const fastify = Fastify({
   bodyLimit: 19922944
 })
 
-//just for development
+//read .env file for API_KEY entry
+const API_KEY = fs.readFileSync('.env').toString().split("=")[1].trim()
+
+//authentication hook
+fastify.addHook('preHandler', (req, reply, done) => {
+  if(req.url.includes('documentation')){
+    done()
+  }else if (req.url.includes('get_task') || req.url.includes('task_io')) {
+    //allow for now. We may add auth later for stations with station keys
+    done()
+  }else{
+    //check for auth cookie
+    const auth_cookie = req.cookies.auth
+    if(auth_cookie === API_KEY){
+      done()
+    }else{
+      reply.code(401).send('Not Authorized')
+      done()
+    }   
+  }
+})
+
+//need to allow connections from other frontend domains. Needs auth anyway
 import fastify_cors from 'fastify-cors'
 fastify.register(fastify_cors, {
   origin: '*'
@@ -1057,13 +1079,19 @@ fastify.route({
 
 fastify.ready(function (err) {
   if (err) throw err
+
+  //Add auth to make sure arbitrary clients can't listen in on these events
+  fastify.io.use((socket, next) => {
+    const token = socket.handshake.auth.token;
+    if(token === "abc"){
+      next()
+    }else{
+      next(new Error("thou shall not pass"));
+    }
+  });
+  
   fastify.io.on('connect', function (socket) {
     console.log('Socket connected!', socket.id)
-    socket.on("capture_email", function (data) {
-      console.log("capturing email")
-      captureMail(fastify.io)
-      fastify.io.emit("capture_started", {})
-    })
   })
 })
 

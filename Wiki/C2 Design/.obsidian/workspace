@@ -1,0 +1,103 @@
+{
+  "main": {
+    "id": "5d32613821841ece",
+    "type": "split",
+    "children": [
+      {
+        "id": "3b07cc24b11da898",
+        "type": "leaf",
+        "state": {
+          "type": "markdown",
+          "state": {
+            "file": "2 - Implant Design/6 - Example RATs.md",
+            "mode": "preview",
+            "source": false
+          }
+        }
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "23f1395743413539",
+    "type": "split",
+    "children": [
+      {
+        "id": "b065504b79daab9b",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "dca9ece90add1773",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {}
+            }
+          },
+          {
+            "id": "2fce71581bca80e8",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "481c1038da057fe2",
+    "type": "split",
+    "children": [
+      {
+        "id": "f29d70f1edd3cbed",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "b219e32a4643f258",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "2 - Implant Design/6 - Example RATs.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "active": "3b07cc24b11da898",
+  "lastOpenFiles": [
+    "4 - Special Implants/2 - Proxies.md",
+    "2 - Implant Design/6 - Example RATs.md",
+    "2 - Implant Design/5 - Key Design Features.md",
+    "2 - Implant Design/4 - Execution.md",
+    "2 - Implant Design/3 - Channels.md",
+    "2 - Implant Design/2 - Encryption.md",
+    "2 - Implant Design/1 - Environment Keying.md",
+    "2 - Implant Design/0 - Implant Design.md",
+    "1 - Server Design/2 - Stations.md",
+    "1 - Server Design/1 - C2 Server.md"
+  ]
+}
