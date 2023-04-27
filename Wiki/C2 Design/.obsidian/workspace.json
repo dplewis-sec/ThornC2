@@ -13,24 +13,13 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "6 - Beast Mode/Extreme Environment Keying.md",
+                "file": "2 - Implant Design/2 - Encryption.md",
                 "mode": "preview",
                 "source": false
               }
             }
-          },
-          {
-            "id": "a0342b1367413017",
-            "type": "leaf",
-            "state": {
-              "type": "release-notes",
-              "state": {
-                "currentVersion": "1.1.9"
-              }
-            }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -88,7 +77,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "6 - Beast Mode/Extreme Environment Keying.md",
+                "file": "2 - Implant Design/2 - Encryption.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -115,17 +104,17 @@
       "markdown-importer:Open format converter": false
     }
   },
-  "active": "a0342b1367413017",
+  "active": "3b07cc24b11da898",
   "lastOpenFiles": [
+    "2 - Implant Design/3 - Channels.md",
+    "2 - Implant Design/2 - Encryption.md",
+    "6 - Beast Mode/Extreme Environment Keying.md",
     "6 - Beast Mode/Multi-Process Implants.md",
     "6 - Beast Mode/Multi-Channel IO.md",
-    "6 - Beast Mode/Extreme Environment Keying.md",
     "5 - Stagers/2 - Sea of Stagers.md",
     "5 - Stagers/1 - Common Stagers.md",
     "5 - Stagers/0 - Stager Design.md",
     "4 - Special Implants/3 - Bridges.md",
-    "4 - Special Implants/2 - Proxies.md",
-    "4 - Special Implants/1 - File Explorers.md",
-    "4 - Special Implants/0 - Special Implants.md"
+    "4 - Special Implants/2 - Proxies.md"
   ]
 }

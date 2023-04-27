@@ -144,6 +144,7 @@ task_setup.run()
 let modules_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS modules (
     id TEXT PRIMARY KEY,
+    directory TEXT,
     title TEXT,
     task_type TEXT,
     task_handler TEXT,
@@ -153,11 +154,13 @@ let modules_setup = db.prepare(`
   )`)
 modules_setup.run()
 
-//set up components table
+//set up components table. Task_Type is just for execution components but having a dedicated field makes searching simple
 let components_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS components (
     id TEXT PRIMARY KEY,
     language TEXT,
+    task_type TEXT,
+    directory TEXT,
     title TEXT,
     description TEXT,
     author TEXT,
@@ -173,6 +176,7 @@ components_setup.run()
 let stager_components_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS stager_components (
     id TEXT PRIMARY KEY,
+    directory TEXT,
     title TEXT,
     file_type TEXT,
     payload_type TEXT,
@@ -209,12 +213,13 @@ const load_modules = async () => {
         //add the module to the database
         let module_insert = db.prepare(`
         INSERT INTO modules 
-          (id, title, task_type, task_handler, description, parameters, author) 
+          (id, directory, title, task_type, task_handler, description, parameters, author) 
         VALUES 
-          ($id, $title, $task_type, $task_handler, $description, $parameters, $author)
+          ($id, $directory, $title, $task_type, $task_handler, $description, $parameters, $author)
       `)
         module_insert.run({
           id: module_id,
+          directory: module,
           title: manifest.title,
           task_type: manifest.task_type,
           task_handler: task_hander_path,
@@ -238,39 +243,86 @@ const load_components = async () => {
     let component_types = fs.readdirSync(language_dir)
     for (const component_type of component_types) {
       let component_type_dir = path.join(language_dir, component_type)
-      //list subfolders in the component type folder
-      let components = fs.readdirSync(component_type_dir)
-      for (const component of components) {
-        let component_dir = path.join(component_type_dir, component)
-        //import the component manifest
-        let manifest_path = path.join(component_dir, 'manifest.js')
-        console.log(`${manifest_path}`)
-        let { manifest } = await import(manifest_path)
-        let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
-        //check if the component is already in the database
-        let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
-        let component_check_result = component_check.get({ component_handler: component_handler_path })
-        if (!component_check_result) {
-          let component_id = Math.random().toString(36).slice(2).substring(0, 6)
-          //add the component to the database
-          let component_insert = db.prepare(`
-          INSERT INTO components
-            (id, language, title, description, author, parameters, component_type, component_handler, mitre, reference_links)
-          VALUES
-            ($id, $language, $title, $description, $author, $parameters, $component_type, $component_handler, $mitre, $reference_links)
-        `)
-          component_insert.run({
-            id: component_id,
-            language: language,
-            title: manifest.title,
-            description: manifest.description,
-            author: manifest.author,
-            parameters: JSON.stringify(manifest.parameters),
-            component_type: component_type,
-            component_handler: component_handler_path,
-            mitre: JSON.stringify(manifest.mitre),
-            reference_links: JSON.stringify(manifest.references)
-          })
+      //execution has task types depending on what types of instructions they can process. You can have multiple implementations for a particular task type.
+      if (component_type == 'execution') {
+        let task_types = fs.readdirSync(component_type_dir)
+        for (const task_type of task_types) {
+          let task_type_dir = path.join(component_type_dir, task_type)
+          //list subfolders in the component type folder
+          let components = fs.readdirSync(task_type_dir)
+          for (const component of components) {
+            let component_dir = path.join(task_type_dir, component)
+            //import the component manifest
+            let manifest_path = path.join(component_dir, 'manifest.js')
+            console.log(`${manifest_path}`)
+            let { manifest } = await import(manifest_path)
+            let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
+            //check if the component is already in the database
+            let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
+            let component_check_result = component_check.get({ component_handler: component_handler_path })
+            if (!component_check_result) {
+              let component_id = Math.random().toString(36).slice(2).substring(0, 6)
+              //add the component to the database
+              let component_insert = db.prepare(`
+              INSERT INTO components
+                (id, language, task_type, directory, title, description, author, parameters, component_type, component_handler, mitre, reference_links)
+              VALUES
+                ($id, $language, $task_type, $directory, $title, $description, $author, $parameters, $component_type, $component_handler, $mitre, $reference_links)
+              `)
+              component_insert.run({
+                id: component_id,
+                language: language,
+                task_type: task_type,
+                directory: component,
+                title: manifest.title,
+                description: manifest.description,
+                author: manifest.author,
+                parameters: JSON.stringify(manifest.parameters),
+                component_type: component_type,
+                component_handler: component_handler_path,
+                mitre: JSON.stringify(manifest.mitre),
+                reference_links: JSON.stringify(manifest.references)
+              })
+            }
+          }
+        }
+      } else {
+        //list subfolders in the component type folder
+        let components = fs.readdirSync(component_type_dir)
+        for (const component of components) {
+          let component_dir = path.join(component_type_dir, component)
+          //import the component manifest
+          let manifest_path = path.join(component_dir, 'manifest.js')
+          console.log(`${manifest_path}`)
+          let { manifest } = await import(manifest_path)
+          let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
+          //check if the component is already in the database
+          let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
+          let component_check_result = component_check.get({ component_handler: component_handler_path })
+          if (!component_check_result) {
+            let component_id = Math.random().toString(36).slice(2).substring(0, 6)
+            //add the component to the database
+            let component_insert = db.prepare(`
+            INSERT INTO components
+              (id, language, task_type, directory, title, description, author, parameters, component_type, component_handler, mitre, reference_links)
+            VALUES
+              ($id, $language, $task_type, $directory, $title, $description, $author, $parameters, $component_type, $component_handler, $mitre, $reference_links)
+          `)
+            component_insert.run({
+              id: component_id,
+              language: language,
+              task_type: '',
+              directory: component,
+              title: manifest.title,
+              description: manifest.description,
+              author: manifest.author,
+              parameters: JSON.stringify(manifest.parameters),
+              component_type: component_type,
+              component_handler: component_handler_path,
+              mitre: JSON.stringify(manifest.mitre),
+              reference_links: JSON.stringify(manifest.references)
+            })
+          }
         }
       }
     }
@@ -305,12 +357,13 @@ const load_stager_components = async () => {
           //add the stager component to the database
           let stager_component_insert = db.prepare(`
           INSERT INTO stager_components
-            (id, payload_type, file_type, title, description, author, parameters, stager_component_handler, mitre, reference_links)
+            (id, directory, payload_type, file_type, title, description, author, parameters, stager_component_handler, mitre, reference_links)
           VALUES
-            ($id, $payload_type, $file_type, $title, $description, $author, $parameters, $stager_component_handler, $mitre, $reference_links)
+            ($id, $directory, $payload_type, $file_type, $title, $description, $author, $parameters, $stager_component_handler, $mitre, $reference_links)
           `)
           stager_component_insert.run({
             id: stager_component_id,
+            directory: stager_component,
             payload_type: manifest.payload_type,
             file_type: manifest.file_type,
             title: manifest.title,
@@ -414,7 +467,38 @@ fastify.route({
   },
   handler: async function (req, reply) {
     //Get a list of active RATs that have been seen in the last 15 minutes
-    let rats = db.prepare(`SELECT * FROM rats WHERE last_seen > ?`).all(Date.now() - 15 * 60 * 1000)  //15 minutes
+    //let rats = db.prepare(`SELECT * FROM rats WHERE last_seen > ?`).all(Date.now() - 15 * 60 * 1000)  //15 minutes
+    //just deliver them all and filter client side. Shouldn't get too crazy
+    let rats = db.prepare(`SELECT * FROM rats`).all()
+    reply.type('application/json').send(rats)
+  }
+})
+
+//API to get a list of rats based on searching the output of their associated tasks
+fastify.route({
+  method: ['GET'],
+  url: '/api/rats/search',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a list of active RATs based on searching the output of their associated tasks',
+    tags: ['Rat'],
+    summary: 'get a list of active RATs based on searching the output of their associated tasks',
+    querystring: {
+      type: 'object',
+      properties: {
+        search: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array'
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    //Get a list of rats based on searching the output of their associated tasks using a JOIN statement
+    let rats = db.prepare(`SELECT DISTINCT rats.* FROM rats INNER JOIN tasks ON rats.id = tasks.rat_id WHERE tasks.output LIKE ?`).all('%' + req.query.search + '%')
     reply.type('application/json').send(rats)
   }
 })
@@ -443,6 +527,7 @@ fastify.route({
   },
   handler: async function (req, reply) {
     //Get the rat info
+    //let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user FROM rats WHERE rats.id = ?`).get(req.params.rat_id)
     let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats INNER JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(req.params.rat_id)
     console.log(rat_info)
     reply.type('text/plaintext').send(JSON.stringify(rat_info))
@@ -450,13 +535,23 @@ fastify.route({
 })
 
 fastify.route({
-  method: ['GET'],
-  url: '/api/rats/:rat_info/get_task',
+  method: ['POST'],
+  url: '/api/tasks/get_task',
   schema: {
     security: [{ cookieAuth: [] }],
-    description: 'Get a list of active RATs',
-    tags: ['Rat'],
-    summary: 'get a list of active RATs',
+    description: 'Get current task for a RAT',
+    tags: ['Task'],
+    summary: 'get the current task for a RAT',
+    body: {
+      type: 'object',
+      properties: {
+        rat_id: { type: 'string' },
+        imp_id: { type: 'string' },
+        user: { type: 'string' },
+        host: { type: 'string' },
+        domain: { type: 'string' }
+      }
+    },
     response: {
       200: {
         description: 'Successful response',
@@ -465,8 +560,7 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    let rat_info = Buffer.from(req.params.rat_info, 'base64').toString('utf8')
-    let [rat_id, imp_id, user, host, domain] = [...rat_info.split(':')]
+    let {rat_id, imp_id, user, host, domain} = req.body
     //Check if rat already exists
     let rat_check = db.prepare(`SELECT * FROM rats WHERE id = $rat_id`)
     let rat_check_result = rat_check.get({ rat_id })
@@ -637,9 +731,49 @@ fastify.route({
     let task_type = req.query.task_type || ''
     let description = req.query.description || ''
     let title = req.query.title || ''
-    let get_modules = db.prepare(`SELECT id, task_type, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
+    let get_modules = db.prepare(`SELECT id, directory, task_type, title, description FROM modules WHERE task_type LIKE $task_type AND description LIKE $description AND title LIKE $title`)
     let modules = get_modules.all({ task_type: `%${task_type}%`, description: `%${description}%`, title: `%${title}%` })
     reply.type('application/json').send(JSON.stringify(modules))
+  }
+})
+
+//API route to search modules and return a single one for URL based task scheduling
+fastify.route({
+  method: ['GET'],
+  url: '/api/exact_search/modules',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a module by task type, and directory',
+    tags: ['Module'],
+    summary: 'get a module by task type, and directory',
+    querystring: {
+      type: 'object',
+      properties: {
+        task_type: { type: 'string' },
+        directory: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            task_hander_path: { type: 'string' },
+            manifest_path: { type: 'string' }
+          }
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let task_type = req.query.task_type || ''
+    let directory = req.query.directory || ''
+    let get_modules = db.prepare(`SELECT id, directory, title, description, author, parameters FROM modules WHERE task_type = $task_type AND directory = $directory`)
+    let module = get_modules.get({ task_type: `${task_type}`, directory: `${directory}` })
+    reply.type('application/json').send(JSON.stringify(module))
   }
 })
 
@@ -693,6 +827,8 @@ fastify.route({
       type: 'object',
       properties: {
         language: { type: 'string' },
+        directory: { type: 'string' },
+        task_type: { type: 'string' },
         component_type: { type: 'string' },
         description: { type: 'string' },
         title: { type: 'string' }
@@ -705,6 +841,7 @@ fastify.route({
         items: {
           type: 'object',
           properties: {
+            directory: { type: 'string' },
             title: { type: 'string' },
             id: { type: 'string' },
             description: { type: 'string' }
@@ -715,12 +852,126 @@ fastify.route({
   },
   handler: async function (req, reply) {
     let language = req.query.language || ''
+    let directory = req.query.directory || ''
+    let task_type= req.query.task_type || ''
     let component_type = req.query.component_type || ''
     let description = req.query.description || ''
     let title = req.query.title || ''
-    let get_components = db.prepare(`SELECT id, title, description FROM components WHERE language LIKE $language AND component_type = $component_type AND description LIKE $description AND title LIKE $title`)
-    let components = get_components.all({ language: `%${language}%`, component_type: `${component_type}`, description: `%${description}%`, title: `%${title}%` })
+    let get_components = db.prepare(`SELECT id, directory, title, description, author, parameters FROM components WHERE language LIKE $language AND directory LIKE $directory AND task_type LIKE $task_type AND component_type = $component_type AND description LIKE $description AND title LIKE $title`)
+    let components = get_components.all({ language: `%${language}%`, directory: `%${directory}%`, task_type: `%${task_type}%`, component_type: `${component_type}`, description: `%${description}%`, title: `%${title}%` })
     reply.type('application/json').send(JSON.stringify(components))
+  }
+})
+
+//API route to search components for exact matches. Useful for returning single components for URL based builders
+fastify.route({
+  method: ['GET'],
+
+  url: '/api/exact_search/components',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a component by language, component type, description, directory, task_type, and title',
+    tags: ['Component'],
+    summary: 'get a list of components by language, component type, description, and title',
+    querystring: {
+      type: 'object',
+      properties: {
+        language: { type: 'string' },
+        directory: { type: 'string' },
+        component_type: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            directory: { type: 'string' },
+            title: { type: 'string' },
+            id: { type: 'string' },
+            description: { type: 'string' }
+          }
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let language = req.query.language || ''
+    let directory = req.query.directory || ''
+    let component_type = req.query.component_type || ''
+    let get_components = db.prepare(`SELECT id, directory, title, description, author, parameters FROM components WHERE language = $language AND directory = $directory AND component_type = $component_type`)
+    let component = get_components.get({ language: `${language}`, directory: `${directory}`, component_type: `${component_type}`})
+    reply.type('application/json').send(JSON.stringify(component))
+  }
+})
+
+//API route to list available languages
+fastify.route({
+  method: ['GET'],
+  url: '/api/list/languages',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a unique list of languages available by component type',
+    tags: ['Component'],
+    summary: 'get a list of languages, by component type to list starting points for station and implant builders',
+    querystring: {
+      type: 'object',
+      properties: {
+        component_type: { type: 'string' },
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'string',
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let component_type = req.query.component_type || ''
+    let get_components = db.prepare(`SELECT language FROM components WHERE component_type = $component_type`)
+    let languages = get_components.pluck().all({ component_type: `${component_type}` })
+    languages = [...new Set(languages)]
+    reply.type('application/json').send(JSON.stringify(languages))
+  }
+})
+
+//API route to list available languages
+fastify.route({
+  method: ['GET'],
+  url: '/api/list/task_types',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get a unique list of task types for a language',
+    tags: ['Component','Task'],
+    summary: 'get a list of task_type available for a particual language for implant builder',
+    querystring: {
+      type: 'object',
+      properties: {
+        language: { type: 'string' },
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'string',
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let language = req.query.language || ''
+    let get_components = db.prepare(`SELECT task_type FROM components WHERE language = $language AND component_type = 'execution'`)
+    let task_types = get_components.pluck().all({ language: `${language}` })
+    task_types = [...new Set(task_types)]
+    reply.type('application/json').send(JSON.stringify(task_types))
   }
 })
 
@@ -825,7 +1076,7 @@ fastify.route({
     //add implant to db
     let add_implant = db.prepare(`INSERT INTO implants (id, notes, code, language, task_type) VALUES ($id, $notes, $code, $language, $task_type)`)
     add_implant.run({ id: req.body.id, notes: req.body.notes, code: req.body.code, language: req.body.language, task_type: req.body.task_type })
-    reply.type('application/json').send(JSON.stringify({ id: implant_id }))
+    reply.type('application/json').send(JSON.stringify({ id: req.body.id}))
   }
 })
 
@@ -860,7 +1111,7 @@ fastify.route({
     let language = req.query.language || ''
     let task_type = req.query.task_type || ''
     let notes = req.query.notes || ''
-    let get_implants = db.prepare(`SELECT id, notes, language, task_type FROM implants WHERE language LIKE $language AND task_type LIKE $task_type AND notes LIKE $notes`)
+    let get_implants = db.prepare(`SELECT id, notes, language, task_type, code FROM implants WHERE language LIKE $language AND task_type LIKE $task_type AND notes LIKE $notes`)
     let implants = get_implants.all({ language: `%${language}%`, task_type: `%${task_type}%`, notes: `%${notes}%` })
     reply.type('application/json').send(JSON.stringify(implants))
   }
@@ -949,9 +1200,46 @@ fastify.route({
     let payload_type = req.query.payload_type || ''
     let file_type = req.query.file_type || ''
     let description = req.query.description || ''
-    let get_stager_components = db.prepare(`SELECT id, title, payload_type, file_type, description FROM stager_components WHERE payload_type LIKE $payload_type AND file_type LIKE $file_type AND description LIKE $description`)
+    let get_stager_components = db.prepare(`SELECT id, directory, title, payload_type, file_type, description FROM stager_components WHERE payload_type LIKE $payload_type AND file_type LIKE $file_type AND description LIKE $description`)
     let stager_components = get_stager_components.all({ payload_type: `%${payload_type}%`, file_type: `%${file_type}%`, description: `%${description}%` })
     reply.type('application/json').send(JSON.stringify(stager_components))
+  }
+})
+
+//API route to search stager component by payload type, directory, and file type
+fastify.route({
+  method: ['GET'],
+  url: '/api/exact_search/stager_components',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Get stager component by payload type, file type, and directory',
+    tags: ['Stager'],
+    summary: 'get a stager component by payload type, file type, and directory',
+    querystring: {
+      type: 'object',
+      properties: {
+        payload_type: { type: 'string' },
+        file_type: { type: 'string' },
+        directory: { type: 'string' }
+      }
+    },
+    response: {
+      200: {
+        description: 'Successful response',
+        type: 'array',
+        items: {
+          type: 'object'
+        }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    let payload_type = req.query.payload_type || ''
+    let file_type = req.query.file_type || ''
+    let directory = req.query.directory || ''
+    let get_stager_components = db.prepare(`SELECT * FROM stager_components WHERE payload_type = $payload_type AND file_type = $file_type AND directory = $directory`)
+    let stager_component = get_stager_components.get({ payload_type: `${payload_type}`, file_type: `${file_type}`, directory: `${directory}` })
+    reply.type('application/json').send(JSON.stringify(stager_component))
   }
 })
 
