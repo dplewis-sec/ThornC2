@@ -253,10 +253,10 @@ const load_components = async () => {
           for (const component of components) {
             let component_dir = path.join(task_type_dir, component)
             //import the component manifest
-            let manifest_path = path.join(component_dir, 'manifest.js')
+            let manifest_path = path.join(task_type_dir, 'manifest.js')
             console.log(`${manifest_path}`)
             let { manifest } = await import(manifest_path)
-            let component_handler_path = path.join(component_dir, 'ComponentHandler.js')
+            let component_handler_path = path.join(task_type_dir, 'ComponentHandler.js')
             //check if the component is already in the database
             let component_check = db.prepare(`SELECT * FROM components WHERE component_handler = $component_handler`)
             let component_check_result = component_check.get({ component_handler: component_handler_path })
