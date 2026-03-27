@@ -2,7 +2,7 @@ const manifest = {
   "title": "Magic-Header Config Block",
   "component_type": "config",
   "author": "ph3eds",
-  "description": "Static config block with RIZZOCFG magic header. Non-zero placeholder bytes force the block into .data so it survives donut conversion. The builder locates the magic and patches key/iv/url/imp_id into the compiled PE before shellcode generation.",
+  "description": "Static config block with THORNCFG magic header. Non-zero placeholder bytes force the block into .data so it survives donut conversion. The builder locates the magic and patches key/iv/url/imp_id into the compiled PE before shellcode generation.",
   "mitre": [],
   "references": [],
   "parameters": [

@@ -1,4 +1,4 @@
-# Python dependencies for rizzo-cli.py and the builder (bab package)
+# Python dependencies for thorn-cli.py and the builder (bab package)
 # Install: pip install -r requirements.txt
 
 requests>=2.28

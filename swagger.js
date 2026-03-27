@@ -4,7 +4,7 @@ export default {
   hideUntagged: true,
   swagger: {
     info: {
-      title: 'Rizzo API',
+      title: 'Thorn API',
       description: 'A Friendly Remote Access Trojan',
       version: '1.0.0'
     },

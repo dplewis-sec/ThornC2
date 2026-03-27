@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-rzctl — Rizzo C2 interactive console
+trnctl — Thorn C2 interactive console
 
 Rats:
   rats                               List all rats
@@ -102,8 +102,8 @@ except ImportError:
     sys.exit(1)
 
 VERSION     = "2.0.0"
-CONFIG_PATH = Path.home() / ".rizzo.json"
-HISTORY_PATH = Path.home() / ".rizzo_history"
+CONFIG_PATH = Path.home() / ".thorn.json"
+HISTORY_PATH = Path.home() / ".thorn_history"
 
 # ── ANSI ──────────────────────────────────────────────────────────────────────
 
@@ -252,7 +252,7 @@ BANNER = f"""
   {RED}██║  ██║{ORANGE}██║ {YELLOW}███████╗{GREEN}███████╗{CYAN}╚██████╗{BLUE}███████╗{PURPLE}██║{RESET}
   {RED}╚═╝  ╚═╝{ORANGE}╚═╝ {YELLOW}╚══════╝{GREEN}╚══════╝{CYAN} ╚═════╝{BLUE}╚══════╝{PURPLE}╚═╝{RESET}
 
-  {grey(f'v{VERSION}')}  {grey('·')}  {grey('Rizzo C2 Console')}  {grey('·')}  {grey("type 'help' for commands")}
+  {grey(f'v{VERSION}')}  {grey('·')}  {grey('Thorn C2 Console')}  {grey('·')}  {grey("type 'help' for commands")}
 """
 
 # ── Rat monitor ───────────────────────────────────────────────────────────────
@@ -322,7 +322,7 @@ class RatMonitor:
 
 # ── Console ───────────────────────────────────────────────────────────────────
 
-class RizzoConsole(cmd.Cmd):
+class ThornConsole(cmd.Cmd):
 
     def __init__(self):
         super().__init__()
@@ -344,9 +344,9 @@ class RizzoConsole(cmd.Cmd):
     def _update_prompt(self):
         if self.active_rat:
             short = self.active_rat[:20] + ("…" if len(self.active_rat) > 20 else "")
-            self.prompt = f"\n  {CYAN}rizzo{RESET} {GREY}[{RESET}{GREEN}{short}{RESET}{GREY}]{RESET} {BOLD}»{RESET} "
+            self.prompt = f"\n  {CYAN}thorn{RESET} {GREY}[{RESET}{GREEN}{short}{RESET}{GREY}]{RESET} {BOLD}»{RESET} "
         else:
-            self.prompt = f"\n  {CYAN}rizzo{RESET} {BOLD}»{RESET} "
+            self.prompt = f"\n  {CYAN}thorn{RESET} {BOLD}»{RESET} "
 
     def _session(self):
         s, url = get_session()
@@ -1148,13 +1148,13 @@ class RizzoConsole(cmd.Cmd):
         return True
 
     def _build_cfg(self):
-        """Load build config, seeding station URL from active Rizzo connection."""
+        """Load build config, seeding station URL from active Thorn connection."""
         cfg = load_build_cfg()
-        rizzo_cfg = load_config()
-        if rizzo_cfg:
+        thorn_cfg = load_config()
+        if thorn_cfg:
             default_station = _BUILD_DEFAULTS.get("station", "http://127.0.0.1")
             if cfg.get("station") in ("", default_station):
-                cfg["station"] = rizzo_cfg["url"].rstrip("/")
+                cfg["station"] = thorn_cfg["url"].rstrip("/")
                 cfg["url"]     = cfg["station"]
         return cfg
 
@@ -1185,9 +1185,9 @@ class RizzoConsole(cmd.Cmd):
 
     def _do_build_config(self):
         cfg = self._build_cfg()
-        rizzo_cfg = load_config()
-        if rizzo_cfg and cfg.get("station") == rizzo_cfg["url"].rstrip("/"):
-            info(f"Station URL synced from Rizzo connection: {cyan(cfg['station'])}")
+        thorn_cfg = load_config()
+        if thorn_cfg and cfg.get("station") == thorn_cfg["url"].rstrip("/"):
+            info(f"Station URL synced from Thorn connection: {cyan(cfg['station'])}")
         edit_build_cfg(cfg)
 
     def _do_build_all(self):
@@ -1262,7 +1262,7 @@ class RizzoConsole(cmd.Cmd):
 
 if __name__ == "__main__":
     try:
-        RizzoConsole().cmdloop()
+        ThornConsole().cmdloop()
     except KeyboardInterrupt:
         print(f"\n\n  {grey('interrupted')}\n")
         sys.exit(0)

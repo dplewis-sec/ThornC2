@@ -3,7 +3,7 @@ const manifest = {
   "file_type": "exe",
   "payload_type": "Rust",
   "author": "ph3eds",
-  "description": "Compiled PE stager. Spoofs parent PID to explorer.exe, fetches donut shellcode from Rizzo or extracts from ZIP embed, injects into a sacrificial process via VirtualAllocEx/WriteProcessMemory/CreateRemoteThread. Self-deletes on completion.",
+  "description": "Compiled PE stager. Spoofs parent PID to explorer.exe, fetches donut shellcode from Thorn or extracts from ZIP embed, injects into a sacrificial process via VirtualAllocEx/WriteProcessMemory/CreateRemoteThread. Self-deletes on completion.",
   "mitre": [
     "T1055.002",
     "T1134.004",

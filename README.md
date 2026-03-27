@@ -1,4 +1,4 @@
-# Rizzo C2
+# Thorn C2
 
 A modular command and control framework with a component-based payload pipeline, interactive operator console, and pluggable transport channels.
 
@@ -9,21 +9,21 @@ A modular command and control framework with a component-based payload pipeline,
 - **Component-based payload assembly** — swap crypto, channel, and execution components independently per build; assembler merges dependencies and compiles automatically
 - **Multiple transport channels** — HTTP (WinHTTP, no reqwest/tokio) and DNS TXT; additional channels drop in without touching the core
 - **Multi-language implants and stations** — Rust (compiled, Windows x64), Python, PowerShell, Ruby
-- **AES-256-CBC encrypted comms** — station handles encrypt/decrypt; Rizzo API speaks plaintext internally
+- **AES-256-CBC encrypted comms** — station handles encrypt/decrypt; Thorn API speaks plaintext internally
 - **Shellcode delivery** — PE → shellcode via donut; PPID-spoofed process injection stager
 - **Phishing delivery** — LNK shortcut generation, obfuscated JScript dropper, ZIP smuggling (shellcode injected between file data and Central Directory)
 - **Extensible module system** — drop in a `manifest.js` + `TaskHandler.js` to add new task types; reload without restart
-- **Interactive operator console** — `rizzo-cli.py` with shell sessions, task history, payload building, and rat management
+- **Interactive operator console** — `thorn-cli.py` with shell sessions, task history, payload building, and rat management
 
 ---
 
 ## Architecture
 
 ```
-Operator  (rizzo-cli.py)
+Operator  (thorn-cli.py)
     │  HTTPS + cookie auth
     ▼
-Rizzo API  (index.js : 1337)  ←→  SQLite
+Thorn API  (index.js : 1337)  ←→  SQLite
     │  plaintext  task_id:base64(payload)
     ▼
 Station  (port 80/443 or 53)
@@ -40,7 +40,7 @@ Implant  (target)
 
 ```bash
 git clone <repo>
-cd rizzo2-0
+cd ThornC2
 npm install
 pip install -r requirements.txt
 mkdir -p db && node index.js
@@ -49,8 +49,8 @@ mkdir -p db && node index.js
 The API starts on port **1337**. Connect the CLI:
 
 ```bash
-python3 rizzo-cli.py
-rizzo » config https://<host> <api_key>
+python3 thorn-cli.py
+thorn » config https://<host> <api_key>
 ```
 
 ---
@@ -107,7 +107,7 @@ pip install dnslib
 
 ```
 build config                  set Station base URL → c2.example.com
-generate station python       select DNS TXT channel, enter domain + Rizzo API URL
+generate station python       select DNS TXT channel, enter domain + Thorn API URL
 build implant                 select DNS TXT channel at picker
 sudo python3 backdoors/stations/station_python_<ts>.py
 ```

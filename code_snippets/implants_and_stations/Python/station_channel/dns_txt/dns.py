@@ -50,7 +50,7 @@ def _empty_reply(request: DNSRecord) -> bytes:
 # ── Query handlers ────────────────────────────────────────────────────────────
 
 def _handle_checkin(labels: list, request: DNSRecord) -> bytes:
-    """c.<rat_hex_label1>.<rat_hex_label2>... — poll Rizzo for a task."""
+    """c.<rat_hex_label1>.<rat_hex_label2>... — poll Thorn for a task."""
     rat_hex   = "".join(labels[1:])
     rat_bytes = _from_hex(rat_hex)
     if not rat_bytes:
@@ -89,7 +89,7 @@ def _handle_chunk(labels: list, request: DNSRecord) -> bytes:
 
 
 def _handle_end(labels: list, request: DNSRecord) -> bytes:
-    """e.<total_4hex>.<sess_8hex> — reassemble chunks and forward output to Rizzo."""
+    """e.<total_4hex>.<sess_8hex> — reassemble chunks and forward output to Thorn."""
     if len(labels) < 3:
         return _empty_reply(request)
     try:

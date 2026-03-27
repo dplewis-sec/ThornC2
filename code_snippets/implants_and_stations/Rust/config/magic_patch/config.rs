@@ -7,7 +7,7 @@
 
 #[repr(C)]
 pub struct Config {
-    pub magic:  [u8; 8],    // RIZZOCFG — used by patch script to locate the block
+    pub magic:  [u8; 8],    // THORNCFG — used by patch script to locate the block
     pub key:    [u8; 32],   // AES-256 key    (patched)
     pub iv:     [u8; 16],   // AES-CBC IV     (patched)
     pub url:    [u8; 256],  // Station URL    (patched, null-terminated)
@@ -18,7 +18,7 @@ pub struct Config {
 // so it is present as-is in the PE and therefore in the donut shellcode.
 #[no_mangle]
 pub static mut IMPLANT_CONFIG: Config = Config {
-    magic:  *b"RIZZOCFG",
+    magic:  *b"THORNCFG",
     key:    [b'K'; 32],
     iv:     [b'I'; 16],
     url:    [b'U'; 256],

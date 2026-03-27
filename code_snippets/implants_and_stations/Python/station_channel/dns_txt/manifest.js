@@ -2,7 +2,7 @@ const manifest = {
   "title": "DNS TXT Station Channel",
   "component_type": "station_channel",
   "author": "ph3eds",
-  "description": "DNS TXT-based station channel. Mirrors the Rust dns_txt implant channel. Listens on UDP/53 and handles three query types: c.<rat_hex>.<domain> (check-in), s.<seq>.<chunk>.<sess>.<domain> (output chunk), e.<total>.<sess>.<domain> (end marker / forward to Rizzo). Requires dnslib: pip install dnslib. Must run as root or with CAP_NET_BIND_SERVICE for port 53.",
+  "description": "DNS TXT-based station channel. Mirrors the Rust dns_txt implant channel. Listens on UDP/53 and handles three query types: c.<rat_hex>.<domain> (check-in), s.<seq>.<chunk>.<sess>.<domain> (output chunk), e.<total>.<sess>.<domain> (end marker / forward to Thorn). Requires dnslib: pip install dnslib. Must run as root or with CAP_NET_BIND_SERVICE for port 53.",
   "mitre": [
     "T1071.004"
   ],
@@ -14,7 +14,7 @@ const manifest = {
       "name": "c2_server",
       "placeholder": "{{C2_SERVER}}",
       "type": "",
-      "description": "Rizzo API base URL (e.g. http://127.0.0.1:1337)",
+      "description": "Thorn API base URL (e.g. http://127.0.0.1:1337)",
       "default": ""
     },
     {

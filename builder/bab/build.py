@@ -10,7 +10,7 @@ from .config   import HERE, ROOT, BUILD_DIR, IMPLANT_OUT
 from .assemble import assemble_implant, assemble_stager
 
 # ── Implant config patcher ────────────────────────────────────────────────────────
-_MAGIC   = b'RIZZOCFG'
+_MAGIC   = b'THORNCFG'
 _KEY_LEN = 32
 _IV_LEN  = 16
 _URL_LEN = 256
@@ -19,7 +19,7 @@ _IMP_LEN = 64
 def _patch_binary(data: bytes, key: bytes, iv: bytes, url: bytes, imp_id: bytes) -> bytes:
     idx = data.find(_MAGIC)
     if idx == -1:
-        raise ValueError("RIZZOCFG magic not found — make sure this is the right binary")
+        raise ValueError("THORNCFG magic not found — make sure this is the right binary")
     buf = bytearray(data)
     pos = idx + len(_MAGIC)
     buf[pos:pos + _KEY_LEN] = key.ljust(_KEY_LEN, b'\x00');    pos += _KEY_LEN
