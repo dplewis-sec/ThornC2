@@ -9,3 +9,17 @@ test.txt
 *.csv
 *.zip
 .env
+
+# builder — compiled artifacts
+builder/backdoors/
+builder/src/implant/target/
+builder/src/stager/target/
+builder/bab/__pycache__/
+builder/__pycache__/
+
+# python cache
+__pycache__/
+*.pyc
+
+# sqlite db (runtime state, not source)
+nest.db
