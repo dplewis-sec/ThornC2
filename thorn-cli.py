@@ -245,12 +245,12 @@ def print_output(output):
 # ── Banner ────────────────────────────────────────────────────────────────────
 
 BANNER = f"""
-  {RED}██████╗ {ORANGE}██╗ {YELLOW}███████╗{GREEN}███████╗{CYAN} ██████╗{BLUE}██╗     {PURPLE}██╗{RESET}
-  {RED}██╔══██╗{ORANGE}██║ {YELLOW}╚══███╔╝{GREEN}╚══███╔╝{CYAN}██╔════╝{BLUE}██║     {PURPLE}██║{RESET}
-  {RED}██████╔╝{ORANGE}██║ {YELLOW}  ███╔╝ {GREEN}  ███╔╝ {CYAN}██║     {BLUE}██║     {PURPLE}██║{RESET}
-  {RED}██╔══██╗{ORANGE}██║ {YELLOW} ███╔╝  {GREEN} ███╔╝  {CYAN}██║     {BLUE}██║     {PURPLE}██║{RESET}
-  {RED}██║  ██║{ORANGE}██║ {YELLOW}███████╗{GREEN}███████╗{CYAN}╚██████╗{BLUE}███████╗{PURPLE}██║{RESET}
-  {RED}╚═╝  ╚═╝{ORANGE}╚═╝ {YELLOW}╚══════╝{GREEN}╚══════╝{CYAN} ╚═════╝{BLUE}╚══════╝{PURPLE}╚═╝{RESET}
+  {RED}████████╗{YELLOW}██╗  ██╗{GREEN} ██████╗ {CYAN}██████╗ {BLUE}███╗   ██╗{RESET}
+  {RED}╚══██╔══╝{YELLOW}██║  ██║{GREEN}██╔═══██╗{CYAN}██╔══██╗{BLUE}████╗  ██║{RESET}
+  {RED}   ██║   {YELLOW}███████║{GREEN}██║   ██║{CYAN}██████╔╝{BLUE}██╔██╗ ██║{RESET}
+  {RED}   ██║   {YELLOW}██╔══██║{GREEN}██║   ██║{CYAN}██╔══██╗{BLUE}██║╚██╗██║{RESET}
+  {RED}   ██║   {YELLOW}██║  ██║{GREEN}╚██████╔╝{CYAN}██║  ██║{BLUE}██║ ╚████║{RESET}
+  {RED}   ╚═╝   {YELLOW}╚═╝  ╚═╝{GREEN} ╚═════╝ {CYAN}╚═╝  ╚═╝{BLUE}╚═╝  ╚═══╝{RESET}
 
   {grey(f'v{VERSION}')}  {grey('·')}  {grey('Thorn C2 Console')}  {grey('·')}  {grey("type 'help' for commands")}
 """
