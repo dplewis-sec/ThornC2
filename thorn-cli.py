@@ -245,12 +245,11 @@ def print_output(output):
 # ── Banner ────────────────────────────────────────────────────────────────────
 
 BANNER = f"""
-  {RED}████████╗{YELLOW}██╗  ██╗{GREEN} ██████╗ {CYAN}██████╗ {BLUE}███╗   ██╗{RESET}
-  {RED}╚══██╔══╝{YELLOW}██║  ██║{GREEN}██╔═══██╗{CYAN}██╔══██╗{BLUE}████╗  ██║{RESET}
-  {RED}   ██║   {YELLOW}███████║{GREEN}██║   ██║{CYAN}██████╔╝{BLUE}██╔██╗ ██║{RESET}
-  {RED}   ██║   {YELLOW}██╔══██║{GREEN}██║   ██║{CYAN}██╔══██╗{BLUE}██║╚██╗██║{RESET}
-  {RED}   ██║   {YELLOW}██║  ██║{GREEN}╚██████╔╝{CYAN}██║  ██║{BLUE}██║ ╚████║{RESET}
-  {RED}   ╚═╝   {YELLOW}╚═╝  ╚═╝{GREEN} ╚═════╝ {CYAN}╚═╝  ╚═╝{BLUE}╚═╝  ╚═══╝{RESET}
+{RED}  ________  ______  ____  _   __{RESET}
+{RED} /_  __/ / / / __ \/ __ \/ | / /{RESET}
+{RED}  / / / /_/ / / / / /_/ /  |/ / {RESET}
+{RED} / / / __  / /_/ / _, _/ /|  /  {RESET}
+{RED}/_/ /_/ /_/\____/_/ |_/_/ |_/   {RESET}
 
   {grey(f'v{VERSION}')}  {grey('·')}  {grey('Thorn C2 Console')}  {grey('·')}  {grey("type 'help' for commands")}
 """
