@@ -155,6 +155,10 @@ let modules_setup = db.prepare(`
   )`)
 modules_setup.run()
 
+// Ensure directory is unique — deduplicate any existing rows, keeping the first inserted per directory
+db.prepare(`DELETE FROM modules WHERE rowid NOT IN (SELECT MIN(rowid) FROM modules GROUP BY directory)`).run()
+db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS modules_directory_unique ON modules(directory)`).run()
+
 //set up components table. Task_Type is just for execution components but having a dedicated field makes searching simple
 let components_setup = db.prepare(`
   CREATE TABLE IF NOT EXISTS components (
@@ -191,38 +195,33 @@ let stager_components_setup = db.prepare(`
 stager_components_setup.run()
 
 // Load modules
+let _modules_loading = false
 const load_modules = async () => {
-  //list folders in the modules folder
-  let modules_dir = path.join(__dirname, 'code_snippets/modules')
-  let task_types = fs.readdirSync(modules_dir)
-  for (const task_type of task_types) {
-    let task_type_dir = path.join(modules_dir, task_type)
-    //list subfolders in the task type folder
-    let task_type_modules = fs.readdirSync(task_type_dir)
-    for (const module of task_type_modules) {
-      let module_dir = path.join(task_type_dir, module)
-      //import the module manifest
-      let manifest_path = path.join(module_dir, 'manifest.js')
-      let task_hander_path = path.join(module_dir, 'TaskHandler.js')
-      console.log(`${manifest_path}`)
-      let { manifest } = await import(manifest_path)
-      //check if the module is already in the database by directory name
-      let module_check = db.prepare(`SELECT * FROM modules WHERE directory = $directory`)
-      let module_check_result = module_check.get({ directory: module })
-      if (module_check_result) {
-        // update task_handler path in case server path has changed
-        db.prepare(`UPDATE modules SET task_handler = $task_handler WHERE directory = $directory`)
-          .run({ task_handler: task_hander_path, directory: module })
-      } else {
+  if (_modules_loading) return
+  _modules_loading = true
+  try {
+    //list folders in the modules folder
+    let modules_dir = path.join(__dirname, 'code_snippets/modules')
+    let task_types = fs.readdirSync(modules_dir)
+    for (const task_type of task_types) {
+      let task_type_dir = path.join(modules_dir, task_type)
+      //list subfolders in the task type folder
+      let task_type_modules = fs.readdirSync(task_type_dir)
+      for (const module of task_type_modules) {
+        let module_dir = path.join(task_type_dir, module)
+        //import the module manifest
+        let manifest_path = path.join(module_dir, 'manifest.js')
+        let task_hander_path = path.join(module_dir, 'TaskHandler.js')
+        console.log(`${manifest_path}`)
+        let { manifest } = await import(manifest_path)
         let module_id = Math.random().toString(36).slice(2).substring(0, 6)
-        //add the module to the database
-        let module_insert = db.prepare(`
-        INSERT INTO modules
-          (id, directory, title, task_type, task_handler, description, parameters, author)
-        VALUES
-          ($id, $directory, $title, $task_type, $task_handler, $description, $parameters, $author)
-      `)
-        module_insert.run({
+        // INSERT OR IGNORE: no-op if directory already exists (UNIQUE constraint)
+        db.prepare(`
+          INSERT OR IGNORE INTO modules
+            (id, directory, title, task_type, task_handler, description, parameters, author)
+          VALUES
+            ($id, $directory, $title, $task_type, $task_handler, $description, $parameters, $author)
+        `).run({
           id: module_id,
           directory: module,
           title: manifest.title,
@@ -232,8 +231,13 @@ const load_modules = async () => {
           parameters: JSON.stringify(manifest.parameters),
           author: manifest.author
         })
+        // Always update the task_handler path in case the server path has changed
+        db.prepare(`UPDATE modules SET task_handler = $task_handler WHERE directory = $directory`)
+          .run({ task_handler: task_hander_path, directory: module })
       }
     }
+  } finally {
+    _modules_loading = false
   }
 }
 
@@ -1197,7 +1201,7 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    load_modules()
+    await load_modules()
     reply.type('text/plain').send('reloaded modules')
   }
 })

