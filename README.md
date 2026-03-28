@@ -6,27 +6,29 @@ A modular command and control framework with a component-based payload pipeline,
 
 ## Features
 
-- **Component-based payload assembly** — swap crypto, channel, and execution components independently per build; assembler merges dependencies and compiles automatically
+- **Component-based payload assembly** — swap crypto, channel, evasion, and execution components independently per build; assembler merges dependencies and compiles automatically
 - **Multiple transport channels** — HTTP (WinHTTP, no reqwest/tokio) and DNS TXT; additional channels drop in without touching the core
 - **Multi-language implants and stations** — Rust (compiled, Windows x64), Python, PowerShell, Ruby
 - **AES-256-CBC encrypted comms** — station handles encrypt/decrypt; Thorn API speaks plaintext internally
 - **Shellcode delivery** — PE → shellcode via donut; PPID-spoofed process injection stager
 - **Phishing delivery** — LNK shortcut generation, obfuscated JScript dropper, ZIP smuggling (shellcode injected between file data and Central Directory)
 - **Extensible module system** — drop in a `manifest.js` + `TaskHandler.js` to add new task types; reload without restart
-- **Interactive operator console** — `thorn-cli.py` with shell sessions, task history, payload building, and rat management
+- **Multi-user operator console** — per-user API keys, per-implant access control, engagement log and markdown report export
 
 ---
 
 ## Architecture
 
 ```
-Operator  (thorn-cli.py)
-    │  HTTPS + cookie auth
+Operator  (thorn.py)
+    │  HTTPS + per-user API key
     ▼
+Caddy  (443)  ←  TLS termination, reverse proxy
+    │
 Thorn API  (index.js : 1337)  ←→  SQLite
     │  plaintext  task_id:base64(payload)
     ▼
-Station  (port 80/443 or 53)
+Station  (port 80 or 53)
     │  AES-256-CBC encrypted
     ▼
 Implant  (target)
@@ -34,24 +36,110 @@ Implant  (target)
 
 ---
 
-## Quick Start
+## Quick Start (Development)
 
-**Requirements:** Node.js 18/20, Python 3.8+, npm
+**Requirements:** Node.js 18+, Python 3.8+, npm
 
 ```bash
 git clone <repo>
 cd ThornC2
 npm install
 pip install -r requirements.txt
-mkdir -p db && node index.js
 ```
 
-The API starts on port **1337**. Connect the CLI:
+Create `.env` in the project root:
+
+```env
+API_KEY=<random-string>      # bootstrap admin key
+SOCKET_KEY=<random-string>   # socket.io auth token
+```
+
+Generate strong values with:
 
 ```bash
-python3 thorn-cli.py
-thorn » config https://<host> <api_key>
+node -e "const {randomBytes}=require('crypto'); console.log(randomBytes(32).toString('hex'))"
 ```
+
+Start the API:
+
+```bash
+node index.js
+```
+
+Connect the CLI:
+
+```bash
+python3 thorn.py
+thorn » config http://localhost:1337 <API_KEY>
+```
+
+---
+
+## Production Deployment (Caddy + TLS)
+
+Caddy terminates TLS and reverse-proxies to the Node API. A custom build with the Gandi DNS plugin is required for wildcard certificate issuance.
+
+**1. Build the Caddy image:**
+
+```bash
+docker build -t caddy-gandi .
+```
+
+The Dockerfile pins `caddy:2.8.4` and `github.com/caddy-dns/gandi@v1.0.3` — the last combination compatible with Go 1.23.
+
+**2. Configure the Caddyfile:**
+
+Edit `Caddyfile` and replace the placeholder values:
+
+```
+myc2domain.com *.myc2domain.com {
+    tls {
+        dns gandi <your-gandi-api-key>
+    }
+    import proxy_upstream
+}
+```
+
+**3. Start Caddy:**
+
+```bash
+docker run --network=host \
+  -v $PWD/Caddyfile:/etc/caddy/Caddyfile \
+  -v caddy_data:/data \
+  caddy-gandi
+```
+
+`--network=host` is required so Caddy can reach Node on `localhost:1337`. Port 443 binds directly to the host. Port 80 is not used (DNS challenge handles cert issuance; HTTP redirect is disabled).
+
+**4. Start the API and connect:**
+
+```bash
+node index.js
+python3 thorn.py
+thorn » config https://myc2domain.com <API_KEY>
+```
+
+---
+
+## Multi-User Mode
+
+Each operator gets their own API key. The bootstrap `API_KEY` from `.env` always has full admin access.
+
+```
+useradd alice             create operator, prints API key once
+userdel alice             delete operator
+users                     list operators and their implant access
+grant alice TargetOp      give alice access to rats from implant ID TargetOp
+revoke alice TargetOp     remove access
+```
+
+Alice connects with:
+
+```
+thorn » config https://myc2domain.com <alice-api-key>
+```
+
+Operators without a grant for a given implant ID cannot see, task, or delete its rats.
 
 ---
 
@@ -69,7 +157,7 @@ sudo apt install mingw-w64 donut
 From the CLI:
 
 ```
-build config          set AES key, IV, C2 URL, implant ID
+build config          set AES key, IV, station URL, C2 URL, implant ID
 build all             assemble → compile → patch → donut
 build stager          stager only
 build implant         implant only
@@ -77,6 +165,10 @@ build jscript         obfuscated JScript dropper
 build lnk             LNK phishing shortcut
 build zip             ZIP with smuggled shellcode
 ```
+
+`build config` prompts for two separate URLs:
+- **Implant URL** — what the implant beacons to (the station's address)
+- **C2 URL** — what the station calls back to (the Thorn API address)
 
 Artifacts are written to `backdoors/` at the project root.
 
@@ -95,8 +187,8 @@ generate station python       assemble Python station
 The DNS TXT channel tunnels C2 traffic through TXT record queries. Setup requires delegating a subdomain's NS record to your server:
 
 ```
-c2.example.com.    NS   ns1.c2.example.com.
-ns1.c2.example.com.  A  <your-c2-ip>
+c2.example.com.      NS   ns1.c2.example.com.
+ns1.c2.example.com.  A    <your-c2-ip>
 ```
 
 Install the extra dependency, generate the station, and build the implant with the DNS TXT channel selected at the component picker:
@@ -118,11 +210,11 @@ sudo python3 backdoors/stations/station_python_<ts>.py
 
 Payloads are assembled from components in `code_snippets/implants_and_stations/`. Each component is a directory containing a `manifest.js` and a source file.
 
-**Implant assembly order:** `config → crypto → channel → sleep → execution → main`
+**Implant assembly order:** `config → crypto → channel → sleep → evasion → execution → main`
 
 **Station assembly order:** `station_crypto → station_channel`
 
-Adding a new component means creating a new directory. The assembler picks it up automatically and presents it as a selectable option at build time.
+Adding a new component means creating a new directory. The assembler picks it up automatically and presents it as a selectable option at build time. Selecting `None` for a slot skips that component.
 
 **Available channels:**
 
@@ -130,6 +222,19 @@ Adding a new component means creating a new directory. The assembler picks it up
 |---------|-----------|---------|---------|
 | `http_winhttp` | HTTP | Rust | Python |
 | `dns_txt` | DNS TXT | Rust | Python |
+
+**Available evasion components:**
+
+| Component | Technique |
+|-----------|-----------|
+| `none` | Stub — no evasion |
+| `amsi_etw_ntdll` | ETW patch + NTDLL unhook via disk mapping |
+| `amsi_etw_patch` | AMSI OpenSession patch + ETW patch |
+| `ntdll_unhook` | NTDLL unhook via disk mapping only |
+| `anti_debug` | Debugger and hardware breakpoint detection |
+| `anti_sandbox_hammer` | I/O and CPU anti-sandbox timing |
+| `block_dll_policy` | Block non-Microsoft DLL injection |
+| `self_delete` | Delete the implant binary on execution |
 
 ---
 

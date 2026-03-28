@@ -1,6 +1,7 @@
 import fs from "fs"
 import stream from "stream"
 import path from 'path'
+import { randomBytes } from 'crypto'
 const __dirname = path.resolve()
 import * as dotenv from 'dotenv'
 dotenv.config()
@@ -26,14 +27,21 @@ fastify.addHook('preHandler', (req, reply, done) => {
     //implant-facing endpoints — no auth required
     done()
   }else{
-    //check for auth cookie
+    //check for auth cookie — env API_KEY (bootstrap admin) or a per-user key from the db
     const auth_cookie = req.cookies.auth
-    if(auth_cookie === API_KEY){
+    if (auth_cookie === API_KEY) {
+      req.currentUser = { isAdmin: true }
       done()
-    }else{
-      reply.code(401).send('Not Authorized')
-      done()
-    }   
+    } else {
+      const user = db.prepare(`SELECT id, username FROM users WHERE api_key = ?`).get(auth_cookie)
+      if (user) {
+        req.currentUser = { isAdmin: false, id: user.id, username: user.username }
+        done()
+      } else {
+        reply.code(401).send('Not Authorized')
+        done()
+      }
+    }
   }
 })
 
@@ -62,10 +70,12 @@ fastify.register(fastify_cookie)
 //expose socket.io as a global so we can use it in the task handlers etc.
 global.io = async function (event_name, event_data) {
   if (event_name === 'task_complete') {
-    const t = event_data
+    const t       = event_data
+    const rat_imp = db.prepare(`SELECT imp_id FROM rats WHERE id = ?`).get(t.rat_id)
     log_event('TASK_COMPLETE',
       `${t.display || t.id} completed`,
       t.rat_id,
+      rat_imp?.imp_id ?? null,
       { task_id: t.id, output_preview: (t.output || '').substring(0, 300) }
     )
   }
@@ -205,8 +215,41 @@ let stager_components_setup = db.prepare(`
   )`)
 stager_components_setup.run()
 
+// Users table — one row per operator, each with their own api_key
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS users (
+    id       TEXT PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    api_key  TEXT UNIQUE NOT NULL
+  )
+`).run()
+
+// Maps users to the implant IDs they are allowed to see
+db.prepare(`
+  CREATE TABLE IF NOT EXISTS user_implants (
+    user_id TEXT NOT NULL,
+    imp_id  TEXT NOT NULL,
+    PRIMARY KEY (user_id, imp_id)
+  )
+`).run()
+
 // Initialise engagement logger (creates logs table if absent)
 init_logger()
+
+// ── Access control helpers ────────────────────────────────────────────────────
+
+function userImplantIds(userId) {
+  return db.prepare(`SELECT imp_id FROM user_implants WHERE user_id = ?`)
+    .all(userId).map(r => r.imp_id)
+}
+
+function canAccessRat(currentUser, ratId) {
+  if (currentUser.isAdmin) return true
+  const rat = db.prepare(`SELECT imp_id FROM rats WHERE id = ?`).get(ratId)
+  if (!rat) return false
+  return !!db.prepare(`SELECT 1 FROM user_implants WHERE user_id = ? AND imp_id = ?`)
+    .get(currentUser.id, rat.imp_id)
+}
 
 // Load modules
 let _modules_loading = false
@@ -489,10 +532,14 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    //Get a list of active RATs that have been seen in the last 15 minutes
-    //let rats = db.prepare(`SELECT * FROM rats WHERE last_seen > ?`).all(Date.now() - 15 * 60 * 1000)  //15 minutes
-    //just deliver them all and filter client side. Shouldn't get too crazy
-    let rats = db.prepare(`SELECT * FROM rats`).all()
+    let rats
+    if (req.currentUser.isAdmin) {
+      rats = db.prepare(`SELECT * FROM rats`).all()
+    } else {
+      const ids = userImplantIds(req.currentUser.id)
+      if (ids.length === 0) { reply.send([]); return }
+      rats = db.prepare(`SELECT * FROM rats WHERE imp_id IN (${ids.map(() => '?').join(',')})`).all(...ids)
+    }
     reply.type('application/json').send(rats)
   }
 })
@@ -508,8 +555,9 @@ fastify.route({
   },
   handler: async function (req, reply) {
     const rat_id = req.params.rat_id
-    const dying  = db.prepare(`SELECT user, host FROM rats WHERE id = ?`).get(rat_id)
-    log_event('RAT_KILLED', `Rat removed: ${dying?.user || '?'}@${dying?.host || '?'}`, rat_id, { rat_id })
+    if (!canAccessRat(req.currentUser, rat_id)) { reply.code(403).send('Forbidden'); return }
+    const dying  = db.prepare(`SELECT user, host, imp_id FROM rats WHERE id = ?`).get(rat_id)
+    log_event('RAT_KILLED', `Rat removed: ${dying?.user || '?'}@${dying?.host || '?'}`, rat_id, dying?.imp_id ?? null, { rat_id })
     db.prepare(`DELETE FROM tasks WHERE rat_id = $rat_id`).run({ rat_id })
     db.prepare(`DELETE FROM rats  WHERE id      = $rat_id`).run({ rat_id })
     reply.type('text/plain').send('ok')
@@ -539,8 +587,15 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    //Get a list of rats based on searching the output of their associated tasks using a JOIN statement
-    let rats = db.prepare(`SELECT DISTINCT rats.* FROM rats INNER JOIN tasks ON rats.id = tasks.rat_id WHERE tasks.output LIKE ?`).all('%' + req.query.search + '%')
+    let rats
+    const term = '%' + req.query.search + '%'
+    if (req.currentUser.isAdmin) {
+      rats = db.prepare(`SELECT DISTINCT rats.* FROM rats INNER JOIN tasks ON rats.id = tasks.rat_id WHERE tasks.output LIKE ?`).all(term)
+    } else {
+      const ids = userImplantIds(req.currentUser.id)
+      if (ids.length === 0) { reply.send([]); return }
+      rats = db.prepare(`SELECT DISTINCT rats.* FROM rats INNER JOIN tasks ON rats.id = tasks.rat_id WHERE tasks.output LIKE ? AND rats.imp_id IN (${ids.map(() => '?').join(',')})`).all(term, ...ids)
+    }
     reply.type('application/json').send(rats)
   }
 })
@@ -568,10 +623,9 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    //Get the rat info
-    //let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user FROM rats WHERE rats.id = ?`).get(req.params.rat_id)
-    let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats INNER JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(req.params.rat_id)
-    console.log(rat_info)
+    const rat_id = req.params.rat_id
+    if (!canAccessRat(req.currentUser, rat_id)) { reply.code(403).send('Forbidden'); return }
+    let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats INNER JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(rat_id)
     reply.type('text/plaintext').send(JSON.stringify(rat_info))
   }
 })
@@ -644,7 +698,7 @@ fastify.route({
       let first_seen = new Date().getTime()
       let last_seen = first_seen
       new_rat.run({ rat_id, imp_id, domain, host, user, first_seen, last_seen })
-      log_event('RAT_NEW', `New implant: ${user}@${host} (${domain})`, rat_id, { imp_id, host, user, domain })
+      log_event('RAT_NEW', `New implant: ${user}@${host} (${domain})`, rat_id, imp_id, { imp_id, host, user, domain })
       //emit new_rat event
       fastify.io.emit('new_rat', { id: rat_id, imp_id: imp_id, domain: domain, host: host, user: user, first_seen: first_seen, last_seen: last_seen })
       reply.type('text/plain').send('')
@@ -669,8 +723,9 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
-    let rat_id = req.params.rat_id
-    let tasks = db.prepare(`SELECT * FROM tasks WHERE rat_id = $rat_id`).all({ rat_id: rat_id })
+    const rat_id = req.params.rat_id
+    if (!canAccessRat(req.currentUser, rat_id)) { reply.code(403).send('Forbidden'); return }
+    let tasks = db.prepare(`SELECT * FROM tasks WHERE rat_id = $rat_id`).all({ rat_id })
     reply.type('application/json').send(tasks)
   }
 })
@@ -698,8 +753,9 @@ fastify.route({
     }
   },
   handler: async function (req, reply) {
+    const rat_id = req.params.rat_id
+    if (!canAccessRat(req.currentUser, rat_id)) { reply.code(403).send('Forbidden'); return }
     let task_id = Math.random().toString(36).slice(2).substring(0, 6)
-    let rat_id = req.params.rat_id;
     let new_task = req.body
     //Get module task_handler by module id from the db
     let get_task_handler = db.prepare(`SELECT task_handler FROM modules WHERE id = $module_id`)
@@ -718,11 +774,12 @@ fastify.route({
       retrieved_at: 0,
       completed_at: 0
     })
-    const rat = db.prepare(`SELECT user, host FROM rats WHERE id = ?`).get(rat_id)
+    const rat = db.prepare(`SELECT user, host, imp_id FROM rats WHERE id = ?`).get(rat_id)
     const mod = db.prepare(`SELECT title FROM modules WHERE id = ?`).get(new_task.module_id)
     log_event('TASK_QUEUED',
       `${mod?.title || 'task'} → ${rat?.user || '?'}@${rat?.host || '?'}`,
       rat_id,
+      rat?.imp_id ?? null,
       { task_id, module: mod?.title, parameters: new_task.parameters }
     )
     reply.type('text/plain').send(JSON.stringify({ 'id': task_id }))
@@ -1445,7 +1502,8 @@ fastify.route({
         limit:  { type: 'integer' },
         since:  { type: 'integer' },
         event:  { type: 'string'  },
-        rat_id: { type: 'string'  }
+        rat_id: { type: 'string'  },
+        imp_id: { type: 'string'  }
       }
     }
   },
@@ -1454,12 +1512,148 @@ fastify.route({
     const since  = parseInt(req.query.since  || '0')
     const event  = req.query.event  || ''
     const rat_id = req.query.rat_id || ''
+    const imp_id = req.query.imp_id || ''
     let   query  = `SELECT * FROM logs WHERE ts >= ? AND event LIKE ?`
     const args   = [since, `%${event}%`]
     if (rat_id) { query += ` AND rat_id = ?`; args.push(rat_id) }
+
+    if (!req.currentUser.isAdmin) {
+      const allowed = userImplantIds(req.currentUser.id)
+      if (allowed.length === 0) { reply.send([]); return }
+      if (imp_id) {
+        if (!allowed.includes(imp_id)) { reply.send([]); return }
+        query += ` AND imp_id = ?`; args.push(imp_id)
+      } else {
+        query += ` AND imp_id IN (${allowed.map(() => '?').join(',')})`
+        args.push(...allowed)
+      }
+    } else if (imp_id) {
+      query += ` AND imp_id = ?`; args.push(imp_id)
+    }
+
     query += ` ORDER BY ts DESC LIMIT ?`
     args.push(limit)
     reply.send(db.prepare(query).all(...args))
+  }
+})
+
+// ── User management ───────────────────────────────────────────────────────────
+
+fastify.route({
+  method: ['GET'],
+  url: '/api/users',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'List operator accounts (usernames only, no keys)',
+    tags: ['Users'],
+    summary: 'list users',
+    response: { 200: { type: 'array', items: { type: 'object' } } }
+  },
+  handler: async function (req, reply) {
+    const users = db.prepare(`SELECT id, username FROM users ORDER BY username`).all()
+    reply.send(users.map(u => ({
+      ...u,
+      imp_ids: db.prepare(`SELECT imp_id FROM user_implants WHERE user_id = ?`).all(u.id).map(r => r.imp_id)
+    })))
+  }
+})
+
+fastify.route({
+  method: ['POST'],
+  url: '/api/users',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Create an operator account — returns the API key (shown once)',
+    tags: ['Users'],
+    summary: 'create user',
+    body: { type: 'object', required: ['username'], properties: { username: { type: 'string' } } },
+    response: { 200: { type: 'object', properties: { id: { type: 'string' }, username: { type: 'string' }, api_key: { type: 'string' } } } }
+  },
+  handler: async function (req, reply) {
+    const username = (req.body.username || '').trim()
+    if (!username) { reply.code(400).send({ error: 'username required' }); return }
+    const existing = db.prepare(`SELECT id FROM users WHERE username = ?`).get(username)
+    if (existing) { reply.code(409).send({ error: 'username already exists' }); return }
+    const id      = randomBytes(8).toString('hex')
+    const api_key = randomBytes(24).toString('hex')
+    db.prepare(`INSERT INTO users (id, username, api_key) VALUES (?, ?, ?)`).run(id, username, api_key)
+    reply.send({ id, username, api_key })
+  }
+})
+
+fastify.route({
+  method: ['DELETE'],
+  url: '/api/users/:username',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Delete an operator account',
+    tags: ['Users'],
+    summary: 'delete user',
+    params: { type: 'object', properties: { username: { type: 'string' } } },
+    response: { 200: { type: 'object', properties: { deleted: { type: 'boolean' } } } }
+  },
+  handler: async function (req, reply) {
+    const result = db.prepare(`DELETE FROM users WHERE username = ?`).run(req.params.username)
+    reply.send({ deleted: result.changes > 0 })
+  }
+})
+
+fastify.route({
+  method: ['GET'],
+  url: '/api/users/:username/implants',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'List implant IDs a user has access to',
+    tags: ['Users'],
+    summary: 'list user implant access',
+    params: { type: 'object', properties: { username: { type: 'string' } } },
+    response: { 200: { type: 'array', items: { type: 'string' } } }
+  },
+  handler: async function (req, reply) {
+    const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(req.params.username)
+    if (!user) { reply.code(404).send({ error: 'user not found' }); return }
+    reply.send(db.prepare(`SELECT imp_id FROM user_implants WHERE user_id = ?`).all(user.id).map(r => r.imp_id))
+  }
+})
+
+fastify.route({
+  method: ['POST'],
+  url: '/api/users/:username/implants',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Grant a user access to an implant ID',
+    tags: ['Users'],
+    summary: 'grant implant access',
+    params: { type: 'object', properties: { username: { type: 'string' } } },
+    body: { type: 'object', required: ['imp_id'], properties: { imp_id: { type: 'string' } } },
+    response: { 200: { type: 'object', properties: { granted: { type: 'boolean' }, username: { type: 'string' }, imp_id: { type: 'string' } } } }
+  },
+  handler: async function (req, reply) {
+    const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(req.params.username)
+    if (!user) { reply.code(404).send({ error: 'user not found' }); return }
+    const imp_id = (req.body.imp_id || '').trim()
+    if (!imp_id) { reply.code(400).send({ error: 'imp_id required' }); return }
+    db.prepare(`INSERT OR IGNORE INTO user_implants (user_id, imp_id) VALUES (?, ?)`).run(user.id, imp_id)
+    reply.send({ granted: true, username: req.params.username, imp_id })
+  }
+})
+
+fastify.route({
+  method: ['DELETE'],
+  url: '/api/users/:username/implants/:imp_id',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Revoke a user\'s access to an implant ID',
+    tags: ['Users'],
+    summary: 'revoke implant access',
+    params: { type: 'object', properties: { username: { type: 'string' }, imp_id: { type: 'string' } } },
+    response: { 200: { type: 'object', properties: { revoked: { type: 'boolean' } } } }
+  },
+  handler: async function (req, reply) {
+    const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(req.params.username)
+    if (!user) { reply.code(404).send({ error: 'user not found' }); return }
+    const result = db.prepare(`DELETE FROM user_implants WHERE user_id = ? AND imp_id = ?`).run(user.id, req.params.imp_id)
+    reply.send({ revoked: result.changes > 0 })
   }
 })
 

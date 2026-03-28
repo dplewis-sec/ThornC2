@@ -18,7 +18,7 @@ IMPLANTS_SNIPPETS = SNIPPETS_ROOT / "implants_and_stations" / "Rust"
 STAGERS_SNIPPETS  = SNIPPETS_ROOT / "stagers" / "Rust"
 
 # Component types assembled in this order for the implant
-IMPLANT_COMPONENTS = ["config", "crypto", "channel", "sleep", "execution", "main"]
+IMPLANT_COMPONENTS = ["config", "crypto", "channel", "sleep", "evasion", "execution", "main"]
 
 # Release profiles
 IMPLANT_PROFILE = [
@@ -75,6 +75,8 @@ def _get_implant_components(component_type: str) -> list:
             m = _load_manifest(d)
             if m:
                 results.append({"title": m.get("title", d.name), "path": d, "manifest": m})
+    # Always put "None" first so it is option [0] regardless of directory sort order
+    results.sort(key=lambda c: (0 if c["title"].lower() == "none" else 1, c["title"]))
     return results
 
 def _get_stager_options() -> list:

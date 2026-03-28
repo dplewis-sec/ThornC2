@@ -112,13 +112,15 @@ def _build_subs(component_type: str, manifest: dict, cfg: dict, extra: dict) -> 
             subs["IV"] = cfg["iv"]
         elif name == "implant_id":
             subs["IMP_ID"] = cfg["imp_id"]
-        elif name in ("station", "c2_server"):
+        elif name == "station":
             if component_type == "keying":
                 # Keying encodes the station URL as base64 — decrypted at runtime by Crypto.dec()
                 subs["STATION"] = base64.b64encode(cfg["url"].encode()).decode()
             else:
-                subs["STATION"]   = cfg["url"]
-                subs["C2_SERVER"] = cfg["url"]
+                subs["STATION"] = cfg["url"]
+        elif name == "c2_server":
+            # Station calls back to ThornC2 — use the separate c2_url
+            subs["C2_SERVER"] = cfg.get("c2_url", cfg["url"])
         elif name == "dns_domain":
             subs["DNS_DOMAIN"] = extra.get("dns_domain", "")
         elif name == "username":

