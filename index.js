@@ -61,11 +61,22 @@ fastify.register(fastify_cookie)
 
 //expose socket.io as a global so we can use it in the task handlers etc.
 global.io = async function (event_name, event_data) {
+  if (event_name === 'task_complete') {
+    const t = event_data
+    log_event('TASK_COMPLETE',
+      `${t.display || t.id} completed`,
+      t.rat_id,
+      { task_id: t.id, output_preview: (t.output || '').substring(0, 300) }
+    )
+  }
   fastify.io.emit(event_name, event_data)
 }
 
 // Import Swagger Options
 import swagger from './swagger.js'
+
+// Engagement logger
+import { init_logger, log_event } from './logger.js'
 
 // Register Swagger
 //New Open API Standard
@@ -193,6 +204,9 @@ let stager_components_setup = db.prepare(`
     reference_links TEXT
   )`)
 stager_components_setup.run()
+
+// Initialise engagement logger (creates logs table if absent)
+init_logger()
 
 // Load modules
 let _modules_loading = false
@@ -494,6 +508,8 @@ fastify.route({
   },
   handler: async function (req, reply) {
     const rat_id = req.params.rat_id
+    const dying  = db.prepare(`SELECT user, host FROM rats WHERE id = ?`).get(rat_id)
+    log_event('RAT_KILLED', `Rat removed: ${dying?.user || '?'}@${dying?.host || '?'}`, rat_id, { rat_id })
     db.prepare(`DELETE FROM tasks WHERE rat_id = $rat_id`).run({ rat_id })
     db.prepare(`DELETE FROM rats  WHERE id      = $rat_id`).run({ rat_id })
     reply.type('text/plain').send('ok')
@@ -628,6 +644,7 @@ fastify.route({
       let first_seen = new Date().getTime()
       let last_seen = first_seen
       new_rat.run({ rat_id, imp_id, domain, host, user, first_seen, last_seen })
+      log_event('RAT_NEW', `New implant: ${user}@${host} (${domain})`, rat_id, { imp_id, host, user, domain })
       //emit new_rat event
       fastify.io.emit('new_rat', { id: rat_id, imp_id: imp_id, domain: domain, host: host, user: user, first_seen: first_seen, last_seen: last_seen })
       reply.type('text/plain').send('')
@@ -701,6 +718,13 @@ fastify.route({
       retrieved_at: 0,
       completed_at: 0
     })
+    const rat = db.prepare(`SELECT user, host FROM rats WHERE id = ?`).get(rat_id)
+    const mod = db.prepare(`SELECT title FROM modules WHERE id = ?`).get(new_task.module_id)
+    log_event('TASK_QUEUED',
+      `${mod?.title || 'task'} → ${rat?.user || '?'}@${rat?.host || '?'}`,
+      rat_id,
+      { task_id, module: mod?.title, parameters: new_task.parameters }
+    )
     reply.type('text/plain').send(JSON.stringify({ 'id': task_id }))
   }
 })
@@ -1404,6 +1428,40 @@ fastify.route({
   }
 })
 
+
+// ── Engagement logs ───────────────────────────────────────────────────────────
+
+fastify.route({
+  method: ['GET'],
+  url: '/api/logs',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Fetch engagement log entries',
+    tags: ['Logs'],
+    summary: 'get engagement log entries',
+    querystring: {
+      type: 'object',
+      properties: {
+        limit:  { type: 'integer' },
+        since:  { type: 'integer' },
+        event:  { type: 'string'  },
+        rat_id: { type: 'string'  }
+      }
+    }
+  },
+  handler: async function (req, reply) {
+    const limit  = Math.min(parseInt(req.query.limit  || '200'), 1000)
+    const since  = parseInt(req.query.since  || '0')
+    const event  = req.query.event  || ''
+    const rat_id = req.query.rat_id || ''
+    let   query  = `SELECT * FROM logs WHERE ts >= ? AND event LIKE ?`
+    const args   = [since, `%${event}%`]
+    if (rat_id) { query += ` AND rat_id = ?`; args.push(rat_id) }
+    query += ` ORDER BY ts DESC LIMIT ?`
+    args.push(limit)
+    reply.send(db.prepare(query).all(...args))
+  }
+})
 
 // ── Shellcode hosting ────────────────────────────────────────────────────────
 

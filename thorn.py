@@ -44,6 +44,10 @@ Generate:
   generate <language>                Assemble implant from component snippets
   generate station <language>        Assemble station from component snippets
 
+Reporting:
+  log [--rat <id>] [--limit <n>]     Show activity log (newest first)
+  report [filename]                  Export engagement report as markdown
+
 System:
   config <url> <api_key>             Save connection settings
   reload                             Reload modules from disk
@@ -1244,6 +1248,136 @@ class ThornConsole(cmd.Cmd):
     def complete_build(self, text, line, begidx, endidx):
         subs = ["config", "all", "stager", "implant", "jscript", "lnk", "zip", "deliver"]
         return [s for s in subs if s.startswith(text)]
+
+    # ── log ───────────────────────────────────────────────────────────────────
+
+    def do_log(self, arg):
+        """log [--rat <id>] [--limit <n>]  —  Show activity log (newest first)"""
+        s, url = self._session()
+        if not s: return
+        parts  = arg.split()
+        params: dict = {'limit': 50}
+        i = 0
+        while i < len(parts):
+            if parts[i] == '--limit' and i + 1 < len(parts):
+                params['limit'] = parts[i + 1]; i += 2
+            elif parts[i] == '--rat' and i + 1 < len(parts):
+                params['rat_id'] = parts[i + 1]; i += 2
+            else:
+                i += 1
+        resp = check(s.get(f"{url}/api/logs", params=params))
+        if not resp: return
+        entries = resp.json()
+        if not entries:
+            info("No log entries yet.")
+            return
+        _COLOR = {
+            'RAT_NEW':       GREEN,
+            'TASK_QUEUED':   CYAN,
+            'TASK_COMPLETE': YELLOW,
+            'RAT_KILLED':    RED,
+        }
+        rows = []
+        for e in reversed(entries):   # oldest → newest
+            ev  = e.get('event', '?')
+            col = _COLOR.get(ev, RESET)
+            rows.append([
+                grey(fmt_ts(e.get('ts'))),
+                f"{col}{ev}{RESET}",
+                e.get('msg', ''),
+            ])
+        table(rows, ["Timestamp", "Event", "Message"],
+              title=f"Activity Log  {grey(f'({len(entries)} entries)')}")
+
+    # ── report ────────────────────────────────────────────────────────────────
+
+    def do_report(self, arg):
+        """report [filename]  —  Export engagement report as markdown"""
+        s, url = self._session()
+        if not s: return
+        rats_resp = check(s.get(f"{url}/api/rats"))
+        if not rats_resp: return
+        rats = rats_resp.json()
+        if not rats:
+            warn("No rats to include in report.")
+            return
+
+        rat_tasks: dict = {}
+        for rat in rats:
+            t_resp = check(s.get(rat_url(url, rat['id'], 'tasks')))
+            rat_tasks[rat['id']] = t_resp.json() if t_resp else []
+
+        now      = datetime.now()
+        filename = arg.strip() or f"thorn_report_{now.strftime('%Y%m%d_%H%M%S')}.md"
+        out_dir  = Path("reports")
+        out_dir.mkdir(exist_ok=True)
+        out_path = out_dir / filename
+
+        def _ts(ts_ms):
+            if not ts_ms: return '—'
+            return datetime.fromtimestamp(ts_ms / 1000).strftime('%Y-%m-%d %H:%M:%S')
+
+        md: list = []
+        md.append("# ThornC2 Engagement Report")
+        md.append("")
+        md.append(f"**Generated:** {now.strftime('%Y-%m-%d %H:%M:%S')}")
+        md.append("")
+
+        total     = sum(len(v) for v in rat_tasks.values())
+        completed = sum(sum(1 for t in v if t.get('completed_at', 0)) for v in rat_tasks.values())
+        md.append("## Summary")
+        md.append("")
+        md.append("| | |")
+        md.append("|---|---|")
+        md.append(f"| Hosts compromised | {len(rats)} |")
+        md.append(f"| Tasks dispatched  | {total} |")
+        md.append(f"| Tasks completed   | {completed} |")
+        md.append("")
+        md.append("---")
+        md.append("")
+        md.append("## Hosts")
+        md.append("")
+
+        for rat in sorted(rats, key=lambda r: r.get('first_seen', 0)):
+            user   = rat.get('user',   '?')
+            host   = rat.get('host',   '?')
+            domain = rat.get('domain', '?')
+            md.append(f"### {host}")
+            md.append("")
+            md.append("| | |")
+            md.append("|---|---|")
+            md.append(f"| User          | `{user}@{domain}` |")
+            md.append(f"| First contact | {_ts(rat.get('first_seen'))} |")
+            md.append(f"| Last seen     | {_ts(rat.get('last_seen'))} |")
+            md.append(f"| Rat ID        | `{rat['id']}` |")
+            md.append("")
+
+            done = sorted(
+                [t for t in rat_tasks[rat['id']] if t.get('completed_at', 0)],
+                key=lambda t: t.get('scheduled_at', 0)
+            )
+            if done:
+                md.append(f"#### Tasks ({len(done)} completed)")
+                md.append("")
+                for t in done:
+                    display = t.get('display') or t.get('id', '?')
+                    output  = (t.get('output') or '').strip()
+                    md.append(f"**{_ts(t.get('scheduled_at'))}** — {display}")
+                    md.append("")
+                    if output:
+                        md.append("```")
+                        md.append(output[:3000])
+                        md.append("```")
+                        md.append("")
+            else:
+                md.append("*No completed tasks.*")
+                md.append("")
+
+            md.append("---")
+            md.append("")
+
+        out_path.write_text("\n".join(md))
+        ok(f"Report written  →  {cyan(str(out_path))}")
 
     # ── exit / quit ───────────────────────────────────────────────────────────
 
