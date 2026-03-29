@@ -1,4 +1,4 @@
-# bab/ui.py — ANSI helpers, banner, and output primitives
+# bab/ui.py — ANSI helpers and output primitives
 
 RESET  = "\033[0m"
 BOLD   = "\033[1m"
@@ -16,24 +16,6 @@ def yellow(s): return f"{YELLOW}{s}{RESET}"
 def cyan(s):   return f"{CYAN}{s}{RESET}"
 def grey(s):   return f"{GREY}{s}{RESET}"
 def orange(s): return f"{ORANGE}{s}{RESET}"
-
-BANNER = f"""
-  {bold(orange('██████╗ ██╗   ██╗██╗██╗      ██████╗      █████╗ '))}
-  {bold(orange('██╔══██╗██║   ██║██║██║      ██╔══██╗    ██╔══██╗'))}
-  {bold(orange('█████╔╝ ██║   ██║██║██║      ██║  ██║ ── ███████║'))}
-  {bold(orange('██╔══██╗██║   ██║██║██║      ██║  ██║    ██╔══██║'))}
-  {bold(orange('██████╔╝╚██████╔╝██║███████╗ ██████╔╝    ██║  ██║'))}
-
-  {bold(orange('██████╗  █████╗  ██████╗██╗  ██╗██████╗   ██████╗  ██████╗ ██████╗ '))}
-  {bold(orange('██╔══██╗██╔══██╗██╔════╝██║ ██╔╝██╔══██╗ ██╔═══██╗██╔═══██╗██╔══██╗'))}
-  {bold(orange('█████╔╝ ███████║██║     █████╔╝ ██║  ██║ ██║   ██║██║   ██║██████╔╝ '))}
-  {bold(orange('██╔══██╗██╔══██║██║     ██╔═██╗ ██║  ██║ ██║   ██║██║   ██║██╔══██╗ '))}
-  {bold(orange('██████╔╝██║  ██║╚██████╗██║  ██╗██████╔╝  ╚██████╔╝╚██████╔╝██║  ██╗'))}
-  {grey('build-a-backdoor  ·  payload build & configuration tool')}
-"""
-
-def banner():
-    print(BANNER)
 
 def section(title: str):
     print(f"\n  {bold(orange(title))}")

@@ -73,6 +73,11 @@ def compile_cargo(label: str) -> bool:
         err(f"Assembled crate not found at {build_dir} — assemble step must have failed.")
         return False
 
+    # Wipe target dir if Cargo.toml was recently regenerated (avoids stale feature cache)
+    target_dir = build_dir / "target"
+    if target_dir.exists():
+        shutil.rmtree(target_dir, ignore_errors=True)
+
     info("Running cargo build --release …")
     try:
         cargo = _find_cargo()

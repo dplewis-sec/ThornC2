@@ -121,6 +121,10 @@ def _build_subs(component_type: str, manifest: dict, cfg: dict, extra: dict) -> 
         elif name == "c2_server":
             # Station calls back to ThornC2 — use the separate c2_url
             subs["C2_SERVER"] = cfg.get("c2_url", cfg["url"])
+        elif name == "relay_port":
+            subs["RELAY_PORT"] = str(cfg.get("relay_port", 4444))
+        elif name == "cover_redirect":
+            subs["COVER_REDIRECT"] = cfg.get("cover_redirect", "https://www.microsoft.com")
         elif name == "dns_domain":
             subs["DNS_DOMAIN"] = extra.get("dns_domain", "")
         elif name == "username":

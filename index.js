@@ -668,6 +668,9 @@ fastify.route({
       domain = parts[4] || ''
     } catch (_) {}
 
+    // Reject anything that doesn't decode to a valid implant registration
+    if (!imp_id) { reply.type('text/plain').send(''); return }
+
     //Check if rat already exists
     let rat_check = db.prepare(`SELECT * FROM rats WHERE id = $rat_id`)
     let rat_check_result = rat_check.get({ rat_id })

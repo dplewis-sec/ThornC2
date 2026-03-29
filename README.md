@@ -13,6 +13,8 @@ A modular command and control framework with a component-based payload pipeline,
 - **Shellcode delivery** — PE → shellcode via donut; PPID-spoofed process injection stager
 - **Phishing delivery** — LNK shortcut generation, obfuscated JScript dropper, ZIP smuggling (shellcode injected between file data and Central Directory)
 - **Extensible module system** — drop in a `manifest.js` + `TaskHandler.js` to add new task types; reload without restart
+- **TCP reverse shell** — interactive shell via station relay; no polling latency, PPID-spoofed implant connects back through the same host
+- **Traffic cover** — HTTP station masquerades as nginx, redirects all non-beacon traffic to a configurable URL
 - **Multi-user operator console** — per-user API keys, per-implant access control, engagement log and markdown report export
 
 ---
@@ -28,11 +30,13 @@ Caddy  (443)  ←  TLS termination, reverse proxy
 Thorn API  (index.js : 1337)  ←→  SQLite
     │  plaintext  task_id:base64(payload)
     ▼
-Station  (port 80 or 53)
-    │  AES-256-CBC encrypted
+Station  (port 80/HTTP  +  port 4444/TCP relay)
+    │  AES-256-CBC encrypted (HTTP)
     ▼
-Implant  (target)
+Implant  (target, running in sihost.exe via PPID-spoofed injection)
 ```
+
+The TCP relay runs as a second listener on the station. For interactive shells, thorn connects first and presents a 4-byte session token; the implant connects second with the same token; the relay bridges both sides so neither party needs a direct route to the other.
 
 ---
 
@@ -157,7 +161,7 @@ sudo apt install mingw-w64 donut
 From the CLI:
 
 ```
-build config          set AES key, IV, station URL, C2 URL, implant ID
+build config          set AES key, IV, station URL, C2 URL, relay port, cover redirect, implant ID
 build all             assemble → compile → patch → donut
 build stager          stager only
 build implant         implant only
@@ -166,9 +170,11 @@ build lnk             LNK phishing shortcut
 build zip             ZIP with smuggled shellcode
 ```
 
-`build config` prompts for two separate URLs:
-- **Implant URL** — what the implant beacons to (the station's address)
+`build config` prompts for several fields:
+- **Implant URL** — what the implant beacons to (the station's HTTP address)
 - **C2 URL** — what the station calls back to (the Thorn API address)
+- **Relay port** — TCP port on the station for reverse shell sessions (default `4444`)
+- **Cover redirect** — URL non-beacon traffic is 301'd to (default `https://www.microsoft.com`)
 
 Artifacts are written to `backdoors/` at the project root.
 
@@ -222,6 +228,8 @@ Adding a new component means creating a new directory. The assembler picks it up
 |---------|-----------|---------|---------|
 | `http_winhttp` | HTTP | Rust | Python |
 | `dns_txt` | DNS TXT | Rust | Python |
+
+The HTTP Python station also starts a TCP relay listener on a configurable port. Use `shell [host:port]` from the CLI to open an interactive reverse shell session through it.
 
 **Available evasion components:**
 

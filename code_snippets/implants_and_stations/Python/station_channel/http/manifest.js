@@ -12,6 +12,20 @@
       "type": "",
       "description": "C2 server to use for get_task and task_io.",
       "default": ""
+    },
+    {
+      "name": "relay_port",
+      "placeholder": "{{RELAY_PORT}}",
+      "type": "",
+      "description": "TCP port for the reverse shell relay listener.",
+      "default": "4444"
+    },
+    {
+      "name": "cover_redirect",
+      "placeholder": "{{COVER_REDIRECT}}",
+      "type": "",
+      "description": "URL to redirect non-beacon traffic to.",
+      "default": "https://www.microsoft.com"
     }
   ]
 }

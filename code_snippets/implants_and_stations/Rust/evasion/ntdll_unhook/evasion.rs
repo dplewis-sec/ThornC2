@@ -82,7 +82,7 @@ unsafe fn unhook_ntdll() -> windows::core::Result<()> {
     let path   = decode(&OBF_NTDLL_PATH);
     let h_file = CreateFileA(
         PCSTR(path.as_ptr()),
-        windows::Win32::Storage::FileSystem::FILE_ACCESS_RIGHTS(0x80000000), // GENERIC_READ
+        0x80000000u32, // GENERIC_READ
         FILE_SHARE_READ,
         None,
         OPEN_EXISTING,
