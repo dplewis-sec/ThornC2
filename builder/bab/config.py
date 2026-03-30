@@ -39,7 +39,7 @@ DEFAULT_CONFIG = {
     "lnk_icon_index":  45,
     "lnk_type":        "SPOOFEXE_HIDEARGS_DISABLETARGET",
     "lnk_output_dir":  "backdoors/stagers",
-    "lnk_tool_path":   "/home/kali/tools/lnk-it-up",
+    "lnk_tool_path":   "tools/lnk-it-up",
     # ZIP embed
     "zip_stager_name": "OneDriveSetup.exe",
 }

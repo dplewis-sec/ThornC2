@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from .ui     import section, ok, err, info, prompt, cyan, grey
-from .config import save_config, resolve_dir
+from .config import ROOT, save_config, resolve_dir
 from .build  import run_cmd
 
 _LNK_TYPES = [
@@ -29,11 +29,12 @@ def lnk_cmdline(loader_url: str) -> str:
 def do_lnk(cfg: dict):
     section("Generate LNK Phishing File")
 
-    lnk_tool = cfg.get("lnk_tool_path", "/home/kali/tools/lnk-it-up")
+    raw_tool = cfg.get("lnk_tool_path", "tools/lnk-it-up")
+    lnk_tool = str(Path(raw_tool) if Path(raw_tool).is_absolute() else ROOT / raw_tool)
     lnk_tool = prompt("lnk-it-up path          ", lnk_tool)
     if not Path(lnk_tool).exists():
         err(f"lnk-it-up not found at: {lnk_tool}")
-        info("Clone: git clone https://github.com/Wietze/lnk-it-up " + lnk_tool)
+        info("Run: git submodule update --init --recursive")
         return
 
     section("LNK Type")
