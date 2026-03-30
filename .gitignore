@@ -10,7 +10,8 @@ test.txt
 *.zip
 .env
 
-# builder — compiled artifacts
+# compiled artifacts
+backdoors/
 builder/backdoors/
 builder/src/implant/target/
 builder/src/stager/target/
