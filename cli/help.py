@@ -12,6 +12,7 @@ class HelpMixin:
         ("run <#|id> [key=value ...]",     "Dispatch any module by # or ID"),
         ("sleep <ms>",                     "Update beacon sleep interval"),
         ("upload <local> <remote>",        "Push a file to the rat"),
+        ("download <remote> <local>",      "Pull a file from the rat"),
         ("die",                            "Kill the implant"),
         ("tasks",                          "Task history"),
         ("output <task_id>",               "Show full task output"),

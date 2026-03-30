@@ -165,6 +165,8 @@ def _make_banner():
         f"\n{lines}\n\n"
         f"  {GREY}v{VERSION}{RESET}  {GREY}·{RESET}  {GREY}Thorn C2 Console{RESET}"
         f"  {GREY}·{RESET}  {GREY}type 'help' for commands{RESET}\n"
+        f"  {GREY}Run{RESET} {BOLD}config <url> <api_key>{RESET} {GREY}to set connection  ·  "
+        f"{RESET}{BOLD}build config{RESET} {GREY}to set payload settings{RESET}\n"
     )
 
 # ── Rat monitor ───────────────────────────────────────────────────────────────

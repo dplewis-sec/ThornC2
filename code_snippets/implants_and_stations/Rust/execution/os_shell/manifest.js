@@ -10,6 +10,16 @@ const manifest = {
     "https://attack.mitre.org/techniques/T1059/003/"
   ],
   "parameters": [],
-  "cargo_deps": {}
+  "cargo_deps": {
+    "windows": {
+      "version": "0.58",
+      "features": [
+        "Win32_Foundation",
+        "Win32_Networking_WinHttp",
+        "Win32_System_Memory",
+        "Win32_System_Threading"
+      ]
+    }
+  }
 }
 export { manifest }
