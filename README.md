@@ -149,14 +149,23 @@ Operators without a grant for a given implant ID cannot see, task, or delete its
 
 ## Building Payloads
 
-Rust implants and stagers target Windows x64 and require:
+Rust implants and stagers target Windows x64. After cloning, initialise submodules and build donut:
+
+```bash
+git submodule update --init --recursive
+cd tools/donut && make && cd ../..
+```
+
+Then install the cross-compilation toolchain:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source ~/.cargo/env
 rustup target add x86_64-pc-windows-gnu
-sudo apt install mingw-w64 donut
+sudo apt install mingw-w64
 ```
+
+> **macOS:** `donut` is Linux-only. The build pipeline falls back to Docker automatically — install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and `build implant` will use it without any extra steps.
 
 From the CLI:
 
