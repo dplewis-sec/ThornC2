@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /mnt/hgfs/c2/ThornC2 -not -path */.* -not -path */node_modules/* -not -path */__pycache__/* -not -path */target/* -type d)",
+      "Bash(grep -r \"windows\" /mnt/hgfs/c2/ThornC2/code_snippets/implants_and_stations/Rust/*/manifest.js)"
+    ]
+  }
+}
