@@ -24,6 +24,16 @@ pub fn encrypt(plaintext: &str, key: &[u8; 32], iv: &[u8; 16]) -> String {
     B64.encode(ct)
 }
 
+/// Decrypt raw AES-256-CBC ciphertext bytes → raw plaintext bytes.
+/// Used for binary payloads (shellcode) where base64 encoding is not desired.
+pub fn decrypt_bytes(ct: &[u8], key: &[u8; 32], iv: &[u8; 16]) -> Result<Vec<u8>, String> {
+    let mut buf = ct.to_vec();
+    Aes256CbcDec::new(key.into(), iv.into())
+        .decrypt_padded_mut::<Pkcs7>(&mut buf)
+        .map(|pt| pt.to_vec())
+        .map_err(|e| format!("decrypt: {e}"))
+}
+
 pub fn decrypt(b64_ct: &str, key: &[u8; 32], iv: &[u8; 16]) -> Result<String, String> {
     let ct      = B64.decode(b64_ct).map_err(|e| format!("base64: {e}"))?;
     let mut buf = ct.clone();

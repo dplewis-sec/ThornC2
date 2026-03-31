@@ -23,6 +23,8 @@ const manifest = {
     }
   ],
   "cargo_deps": {
+    "aes": "0.8",
+    "cbc": "0.1",
     "windows": {
       "version": "0.58",
       "features": [

