@@ -19,6 +19,7 @@ try:
         DEFAULT_CONFIG as _BUILD_DEFAULTS,
     )
     from bab.build    import build_all, build_stager, build_implant, encrypt_shellcode_file
+    from bab.loader   import rebuild_stub as _rebuild_thornldr_stub
     from bab.jscript  import do_stager as jscript_stager
     from bab.lnk      import do_lnk
     from bab.zip      import embed_in_zip
@@ -71,15 +72,16 @@ class BuildMixin:
         parts = arg.strip().split()
         sub   = parts[0].lower() if parts else ""
         dispatch = {
-            "config":  self._do_build_config,
-            "all":     self._do_build_all,
-            "stager":  self._do_build_stager,
-            "implant": self._do_build_implant,
-            "jscript": self._do_build_jscript,
-            "lnk":     self._do_build_lnk,
-            "zip":     self._do_build_zip,
-            "deliver": self._do_build_deliver,
-            "encrypt": lambda: self._do_build_encrypt(parts[1:]),
+            "config":   self._do_build_config,
+            "all":      self._do_build_all,
+            "stager":   self._do_build_stager,
+            "implant":  self._do_build_implant,
+            "jscript":  self._do_build_jscript,
+            "lnk":      self._do_build_lnk,
+            "zip":      self._do_build_zip,
+            "deliver":  self._do_build_deliver,
+            "encrypt":  lambda: self._do_build_encrypt(parts[1:]),
+            "thornldr": self._do_build_thornldr,
         }
         if sub in dispatch:
             dispatch[sub]()
@@ -110,6 +112,11 @@ class BuildMixin:
     def _do_build_implant(self):
         if not self._build_guard(require_cargo=True): return
         build_implant(self._build_cfg())
+
+    def _do_build_thornldr(self):
+        """Force-recompile the ThornLDR stub and update the cache."""
+        if not self._build_guard(require_cargo=True): return
+        _rebuild_thornldr_stub()
 
     def _do_build_jscript(self):
         jscript_stager(self._build_cfg())

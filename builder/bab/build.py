@@ -8,6 +8,7 @@ from pathlib import Path
 from .ui       import section, ok, err, info
 from .config   import HERE, ROOT, BUILD_DIR, IMPLANT_OUT
 from .assemble import assemble_implant, assemble_stager
+from .loader   import thornldr_implant, rebuild_stub
 
 # ── Implant config patcher ────────────────────────────────────────────────────────
 _MAGIC   = b'THORNCFG'
@@ -266,7 +267,8 @@ def build_implant(cfg: dict) -> bool:
         return False
     if compile_cargo("implant"):
         if patch_implant(cfg):
-            return donut_implant()
+            pe_path = BUILD_DIR / "implant_patched.exe"
+            return thornldr_implant(pe_path)
     return False
 
 def build_all(cfg: dict) -> bool:

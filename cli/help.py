@@ -47,6 +47,7 @@ class HelpMixin:
             ("build zip",                      "Build everything, package into ZIP"),
             ("build deliver",                  "Push stager to active rat via PowerShell"),
             ("build encrypt <file> [out]",     "AES-encrypt a shellcode file for shellcode_load"),
+            ("build thornldr",                 "Recompile ThornLDR stub (clears cache)"),
             (None, "Generate"),
             ("generate",                       "List available generators"),
             ("generate <language>",            "Assemble implant from component snippets"),
