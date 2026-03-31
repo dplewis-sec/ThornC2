@@ -1,8 +1,9 @@
 [package]
-name    = "thornldr"
-version = "0.1.0"
-edition = "2021"
-build   = "build.rs"
+name     = "thornldr"
+version  = "0.1.0"
+edition  = "2021"
+build    = "build.rs"
+autolib  = false          # prevent src/lib.rs being auto-detected as a lib target
 
 [[bin]]
 name = "thornldr"

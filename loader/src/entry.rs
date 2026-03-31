@@ -8,13 +8,13 @@
 // of the extracted .text blob, rcx after the sub equals the blob base, which
 // is also the address of the "THORNLDR" magic header.
 
-use core::arch::asm;
+use core::arch::naked_asm;
 
-#[naked]
+#[unsafe(naked)]
 #[no_mangle]
 #[link_section = ".text.loader_entry"]
 pub unsafe extern "C" fn loader_entry() {
-    asm!(
+    naked_asm!(
         // ── CALL/POP base-finder ─────────────────────────────────────────────
         // 'call 2f' encodes as E8 00 00 00 00 (5 bytes, rel32 = 0).
         // After 'pop rcx', rcx = runtime address of label '2' = &loader_entry + 5.
@@ -36,6 +36,5 @@ pub unsafe extern "C" fn loader_entry() {
         "ret",
 
         main = sym crate::loader::loader_main,
-        options(nostack),
     );
 }

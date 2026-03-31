@@ -39,7 +39,7 @@ fn decode(enc: &[u8]) -> Vec<u8> {
 unsafe fn resolve<T>(dll_enc: &[u8], name_enc: &[u8]) -> Option<T> {
     let dll  = decode(dll_enc);
     let name = decode(name_enc);
-    let hmod = LoadLibraryA(PCSTR(dll.as_ptr()))?;
+    let hmod = LoadLibraryA(PCSTR(dll.as_ptr())).ok()?;
     let proc = GetProcAddress(hmod, PCSTR(name.as_ptr()))?;
     Some(std::mem::transmute_copy(&proc))
 }
