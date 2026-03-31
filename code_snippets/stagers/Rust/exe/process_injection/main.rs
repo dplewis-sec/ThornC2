@@ -1,4 +1,5 @@
 mod config;
+mod dynload;
 mod injection;
 mod ppid_spoof;
 mod utils;

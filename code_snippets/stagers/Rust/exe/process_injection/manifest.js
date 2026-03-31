@@ -30,10 +30,8 @@ const manifest = {
       "features": [
         "Win32_Foundation",
         "Win32_System_Threading",
-        "Win32_System_Memory",
         "Win32_System_Diagnostics_ToolHelp",
-        "Win32_System_Diagnostics_Debug",
-        "Win32_Security"
+        "Win32_System_LibraryLoader"
       ]
     }
   }
