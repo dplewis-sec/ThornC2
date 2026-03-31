@@ -22,7 +22,8 @@ pub unsafe extern "C" fn loader_entry() {
         "call 2f",
         "2:",
         "pop  rcx",
-        "sub  rcx, 5",        // rcx = blob_base = &THORNLDR header
+        "sub  rcx, 0x15",     // rcx = blob_base = &THORNLDR header
+                              // 0x15 = 5 (CALL encoding) + 16 (header size before stub)
 
         // ── Stack alignment ──────────────────────────────────────────────────
         // On entry RSP = 16n-8 (CreateRemoteThread pushed a return address).

