@@ -19,7 +19,7 @@ try:
         DEFAULT_CONFIG as _BUILD_DEFAULTS,
     )
     from bab.build    import build_all, build_stager, build_implant, encrypt_shellcode_file
-    from bab.loader   import rebuild_stub as _rebuild_thornldr_stub
+    from bab.loader   import rebuild_stub as _rebuild_thornldr_stub  # no circular dep via cargo.py
     from bab.jscript  import do_stager as jscript_stager
     from bab.lnk      import do_lnk
     from bab.zip      import embed_in_zip

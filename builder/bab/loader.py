@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .config import ROOT, IMPLANT_OUT
 from .ui     import section, ok, err, info
-from .build  import run_cmd, CARGO_ENV, _find_cargo
+from .cargo  import run_cmd, CARGO_ENV, _find_cargo
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 LOADER_DIR    = ROOT / "loader"

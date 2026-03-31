@@ -2,13 +2,12 @@
 
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
 from .ui       import section, ok, err, info
 from .config   import HERE, ROOT, BUILD_DIR, IMPLANT_OUT
 from .assemble import assemble_implant, assemble_stager
-from .loader   import thornldr_implant, rebuild_stub
+from .cargo    import CARGO_ENV, CARGO_TARGET, _find_cargo, run_cmd
 
 # ── Implant config patcher ────────────────────────────────────────────────────────
 _MAGIC   = b'THORNCFG'
@@ -29,40 +28,7 @@ def _patch_binary(data: bytes, key: bytes, iv: bytes, url: bytes, imp_id: bytes)
     buf[pos:pos + _IMP_LEN] = imp_id.ljust(_IMP_LEN, b'\x00')
     return bytes(buf)
 
-# ── Cargo environment ─────────────────────────────────────────────────────────────
-CARGO_TARGET = "x86_64-pc-windows-gnu"
-_cargo_bin   = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "bin"
-CARGO_ENV    = {**os.environ, "PATH": f"{_cargo_bin}:{os.environ.get('PATH', '')}"}
-
-def _find_cargo() -> str:
-    """Return path to cargo, searching common install locations."""
-    # Already on PATH
-    found = shutil.which("cargo")
-    if found:
-        return found
-    # rustup default: ~/.cargo/bin/cargo
-    candidate = _cargo_bin / ("cargo.exe" if os.name == "nt" else "cargo")
-    if candidate.exists():
-        return str(candidate)
-    raise FileNotFoundError(
-        "cargo not found.\n"
-        "  Install Rust:  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh\n"
-        "  Then add to PATH or restart your terminal."
-    )
-
 _DONUT_DOCKER_IMAGE = "kalilinux/kali-rolling"
-
-# ── Subprocess helper ─────────────────────────────────────────────────────────────
-def run_cmd(args: list, cwd=None, env=None) -> bool:
-    """Stream a subprocess, return True on success."""
-    proc = subprocess.Popen(
-        args, cwd=cwd, env=env or CARGO_ENV,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    )
-    for line in proc.stdout:
-        print(f"    {line.rstrip()}")
-    proc.wait()
-    return proc.returncode == 0
 
 # ── Build steps ───────────────────────────────────────────────────────────────────
 def compile_cargo(label: str) -> bool:
@@ -267,6 +233,7 @@ def build_implant(cfg: dict) -> bool:
         return False
     if compile_cargo("implant"):
         if patch_implant(cfg):
+            from .loader import thornldr_implant
             pe_path = BUILD_DIR / "implant_patched.exe"
             return thornldr_implant(pe_path)
     return False
