@@ -12,7 +12,14 @@ class UsersMixin:
         if not s: return
         resp = check(s.get(f"{url}/api/users"))
         if not resp: return
-        users = resp.json()
+        try:
+            users = resp.json()
+        except Exception:
+            err(f"Unexpected response: {resp.text[:200]}")
+            return
+        if not isinstance(users, list):
+            err(f"Unexpected response format: {resp.text[:200]}")
+            return
         if not users:
             info("No operator accounts yet. Use: useradd <username>")
             return
@@ -32,7 +39,11 @@ class UsersMixin:
         if not s: return
         resp = check(s.post(f"{url}/api/users", json={"username": username}))
         if not resp: return
-        data = resp.json()
+        try:
+            data = resp.json()
+        except Exception:
+            err(f"Unexpected response: {resp.text[:200]}")
+            return
         if 'error' in data:
             err(data['error'])
             return
@@ -51,7 +62,11 @@ class UsersMixin:
         if not s: return
         resp = check(s.post(f"{url}/api/users/{username}/implants", json={"imp_id": imp_id}))
         if not resp: return
-        data = resp.json()
+        try:
+            data = resp.json()
+        except Exception:
+            err(f"Unexpected response: {resp.text[:200]}")
+            return
         if 'error' in data:
             err(data['error'])
             return
@@ -68,10 +83,16 @@ class UsersMixin:
         if not s: return
         resp = check(s.delete(f"{url}/api/users/{username}/implants/{imp_id}"))
         if not resp: return
-        if resp.json().get('revoked'):
+        try:
+            data = resp.json()
+        except Exception:
+            err(f"Unexpected response: {resp.text[:200]}")
+            return
+        if data.get('revoked'):
             ok(f"{cyan(username)} access to {cyan(imp_id)} revoked.")
         else:
             warn(f"No access entry found for {username} / {imp_id}")
+
 
     def do_userdel(self, arg):
         """userdel <username>  —  Delete an operator account"""
@@ -83,7 +104,12 @@ class UsersMixin:
         if not s: return
         resp = check(s.delete(f"{url}/api/users/{username}"))
         if not resp: return
-        if resp.json().get('deleted'):
+        try:
+            data = resp.json()
+        except Exception:
+            err(f"Unexpected response: {resp.text[:200]}")
+            return
+        if data.get('deleted'):
             ok(f"Operator {cyan(username)} deleted.")
         else:
             warn(f"No operator found with username '{username}'")

@@ -16,5 +16,8 @@
   "lnk_output_dir": "./backdoors/stagers/",
   "station": "http://172.202.30.12",
   "lnk_decoy_src": "",
-  "lnk_decoy_name": "ActivityReport.pdf"
+  "lnk_decoy_name": "ActivityReport.pdf",
+  "c2_url": "https://thornvalley.org",
+  "relay_port": 4444,
+  "cover_redirect": "https://www.microsoft.com"
 }

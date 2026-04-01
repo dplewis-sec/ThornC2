@@ -2,7 +2,7 @@
 """trnctl — Thorn C2 interactive console"""
 
 import cmd
-import json
+import re
 import sys
 import threading
 import time
@@ -30,6 +30,8 @@ from cli.ui  import (
 from cli.api import (
     VERSION, CONFIG_PATH, HISTORY_PATH,
     load_config, get_session,
+    list_profiles, save_profile, switch_profile, delete_profile,
+    save_theme, normalise_url,
 )
 from cli.rats  import RatsMixin
 from cli.build import BuildMixin
@@ -165,8 +167,9 @@ def _make_banner():
         f"\n{lines}\n\n"
         f"  {GREY}v{VERSION}{RESET}  {GREY}·{RESET}  {GREY}Thorn C2 Console{RESET}"
         f"  {GREY}·{RESET}  {GREY}type 'help' for commands{RESET}\n"
-        f"  {GREY}Run{RESET} {BOLD}config <url> <api_key>{RESET} {GREY}to set connection  ·  "
-        f"{RESET}{BOLD}build config{RESET} {GREY}to set payload settings{RESET}\n"
+        f"  {GREY}Run{RESET} {BOLD}config <url> <api_key>{RESET} {GREY}to connect  ·  "
+        f"{BOLD}config list{RESET} {GREY}to switch profiles  ·  "
+        f"{BOLD}build config{RESET} {GREY}to set payload settings{RESET}\n"
     )
 
 # ── Rat monitor ───────────────────────────────────────────────────────────────
@@ -228,10 +231,17 @@ class RatMonitor:
         if HAS_READLINE:
             buf = readline.get_line_buffer()
             sys.stdout.write(f"\r\033[K{msg}")
-            sys.stdout.write(self._console.prompt + buf)
+            sys.stdout.write(self._console._raw_prompt + buf)
         else:
             sys.stdout.write(msg)
         sys.stdout.flush()
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _rl_wrap(s: str) -> str:
+    """Wrap ANSI escape sequences with readline non-printing markers \\001/\\002."""
+    return re.sub(r'(\x1b\[[0-9;]*m)', r'\001\1\002', s)
 
 
 # ── Console ───────────────────────────────────────────────────────────────────
@@ -258,9 +268,11 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
     def _update_prompt(self):
         if self.active_rat:
             short = self.active_rat[:20] + ("…" if len(self.active_rat) > 20 else "")
-            self.prompt = f"\n  {cyan('thorn')} {GREY}[{RESET}{green(short)}{GREY}]{RESET} {BOLD}»{RESET} "
+            raw = f"  {cyan('thorn')} {GREY}[{RESET}{green(short)}{GREY}]{RESET} {BOLD}»{RESET} "
         else:
-            self.prompt = f"\n  {cyan('thorn')} {BOLD}»{RESET} "
+            raw = f"  {cyan('thorn')} {BOLD}»{RESET} "
+        self._raw_prompt = raw
+        self.prompt = _rl_wrap(raw) if HAS_READLINE else raw
 
     def _session(self):
         s, url = get_session()
@@ -284,7 +296,7 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
         if cfg:
             info(f"Connected to  {cyan(cfg['url'])}")
         else:
-            warn("Not configured — run: config <url> <api_key>")
+            warn("Not configured — run: config <url> <api_key>  or  config list")
         print()
         self._monitor.start()
         try:
@@ -299,6 +311,18 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
 
     def emptyline(self):
         pass
+
+    def postcmd(self, stop, line):
+        if not stop:
+            print()
+        return stop
+
+    def onecmd(self, line):
+        try:
+            return super().onecmd(line)
+        except Exception as e:
+            err(str(e))
+            return False
 
     def _path_complete(self, text, line=None, begidx=None):
         """Return basename completions, reconstructing the dir prefix from the line."""
@@ -356,17 +380,74 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
     # ── config ────────────────────────────────────────────────────────────────
 
     def do_config(self, arg):
-        """config <url> <api_key>  —  Save connection config"""
+        """config [list | use <name> | del <name> | [<name>] <url> <api_key>]"""
         parts = arg.split()
-        if len(parts) != 2:
-            err("Usage: config <url> <api_key>")
+
+        # config  or  config list
+        if not parts or parts[0] == "list":
+            profiles = list_profiles()
+            if not profiles:
+                warn("No profiles configured. Run: config <url> <api_key>")
+                return
+            print()
+            for name, profile, is_active in profiles:
+                marker = cyan("*") if is_active else " "
+                label  = cyan(name) if is_active else name
+                print(f"  {marker}  {label}  {GREY}{profile.get('url', '')}{RESET}")
+            print()
             return
-        url, api_key = parts
-        data = {"url": url, "api_key": api_key}
-        CONFIG_PATH.write_text(json.dumps(data, indent=2))
-        ok(f"Config saved  →  {CONFIG_PATH}")
+
+        # config use <name>
+        if parts[0] == "use":
+            if len(parts) < 2:
+                err("Usage: config use <name>")
+                return
+            name = parts[1]
+            if not switch_profile(name):
+                err(f"No profile '{name}'")
+                return
+            cfg = load_config()
+            ok(f"Switched to '{name}'  →  {cfg.get('url', '')}")
+            return
+
+        # config del <name>
+        if parts[0] == "del":
+            if len(parts) < 2:
+                err("Usage: config del <name>")
+                return
+            name = parts[1]
+            if not delete_profile(name):
+                err(f"No profile '{name}'")
+                return
+            ok(f"Deleted profile '{name}'")
+            return
+
+        # config <url> <api_key>  or  config <name> <url> <api_key>
+        if len(parts) == 2:
+            name = "default"
+            url, api_key = parts
+        elif len(parts) == 3:
+            name, url, api_key = parts
+        else:
+            err("Usage: config [<name>] <url> <api_key>")
+            return
+
+        url = normalise_url(url)
+        save_profile(name, url, api_key)
+        ok(f"Profile '{name}' saved  →  {CONFIG_PATH}")
         info(f"URL:     {url}")
         info(f"API key: {api_key[:4]}{'*' * max(0, len(api_key) - 4)}")
+
+    def complete_config(self, text, line, begidx, endidx):
+        parts = line.split()
+        # After "use" or "del", complete profile names
+        if len(parts) >= 2 and parts[1] in ("use", "del"):
+            if len(parts) == 2 or (len(parts) == 3 and not line.endswith(" ")):
+                names = [p[0] for p in list_profiles()]
+                return [n for n in names if n.startswith(text)]
+            return []
+        subs = ["list", "use", "del"]
+        return [s for s in subs if s.startswith(text)]
 
     # ── theme ─────────────────────────────────────────────────────────────────
 
@@ -386,9 +467,7 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
             err(f"Unknown theme '{name}'  —  options: {', '.join(get_themes())}")
             return
         self._update_prompt()
-        cfg = load_config() or {}
-        cfg['theme'] = name
-        CONFIG_PATH.write_text(__import__('json').dumps(cfg, indent=2))
+        save_theme(name)
         ok(f"Theme set to {cyan(name)}")
 
     def complete_theme(self, text, line, begidx, endidx):

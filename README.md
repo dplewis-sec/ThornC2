@@ -56,6 +56,8 @@ Create `.env` in the project root:
 ```env
 API_KEY=<random-string>      # bootstrap admin key
 SOCKET_KEY=<random-string>   # socket.io auth token
+TELEGRAM_BOT_TOKEN=<bot-token>   # optional: Telegram notifications
+TELEGRAM_CHAT_ID=<chat-id>       # optional: Telegram chat/channel ID
 ```
 
 Generate strong values with:
