@@ -32,10 +32,6 @@ DEFAULT_CONFIG = {
     # Payload filenames
     "stager_filename": "OneDriveSetup.exe",
     "implant_filename": "ActivityReport",
-    # Component selections (directory names from code_snippets/implants_and_stations/Rust/)
-    "component_channel":   "http_winhttp",
-    "component_evasion":   "none",
-    "component_execution": "os_shell",
     # Stager
     "stager_name":     "invoice",
     "stager_output":   "backdoors/stagers",
@@ -114,9 +110,6 @@ def show_config(cfg: dict):
         ("Stager File",  cfg.get("stager_filename", "OneDriveSetup.exe"), "filename served from station"),
         ("Stager URL",   cfg.get("stager_url", ""),      "derived: station/backdoors/stagers/<filename>"),
         ("Implant File", cfg.get("implant_filename", "ActivityReport"), "implant output filename"),
-        ("Channel",      cfg.get("component_channel",   "http_winhttp"), "http_winhttp | dns_txt"),
-        ("Evasion",      cfg.get("component_evasion",   "none"),         "none | amsi_etw_ntdll | amsi_etw_patch | ntdll_unhook | anti_debug | ..."),
-        ("Execution",    cfg.get("component_execution", "os_shell"),     "os_shell | powershell_clr"),
     ]
     for name, val, note in fields:
         note_str = f"  {grey(note)}" if note else ""
@@ -147,15 +140,6 @@ def edit_config(cfg: dict) -> dict:
     cfg["implant_filename"] = prompt("Implant filename        ", cfg.get("implant_filename", "ActivityReport"))
     cfg["stager_url"] = cfg["station"].rstrip("/") + "/backdoors/stagers/" + cfg["stager_filename"]
 
-    print(grey("\n  Component selection (use directory names from code_snippets/):"))
-    cfg["component_channel"]   = prompt("Channel                 ", cfg.get("component_channel",   "http_winhttp"),
-                                        lambda v: True if v in ("http_winhttp", "dns_txt") else "Options: http_winhttp | dns_txt")
-    cfg["component_evasion"]   = prompt("Evasion                 ", cfg.get("component_evasion",   "none"),
-                                        lambda v: True if v in ("none", "amsi_etw_ntdll", "amsi_etw_patch", "ntdll_unhook",
-                                                                 "anti_debug", "anti_sandbox_hammer", "block_dll_policy", "self_delete")
-                                                       else "Options: none | amsi_etw_ntdll | amsi_etw_patch | ntdll_unhook | anti_debug | anti_sandbox_hammer | block_dll_policy | self_delete")
-    cfg["component_execution"] = prompt("Execution               ", cfg.get("component_execution", "os_shell"),
-                                        lambda v: True if v in ("os_shell", "powershell_clr") else "Options: os_shell | powershell_clr")
 
     save_config(cfg)
     ok("Configuration saved to build_config.json")

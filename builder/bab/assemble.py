@@ -175,6 +175,25 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
 
+def select_implant_components() -> dict:
+    """Prompt the operator for component choices and return them as config keys.
+    Does not write any files — used by the CLI before submitting a server build."""
+    selections = {}
+    for ct in IMPLANT_COMPONENTS:
+        options = _get_implant_components(ct)
+        c = _pick(ct.capitalize(), options)   # no cfg → always prompts if >1 option
+        if c:
+            selections[f"component_{ct}"] = c["path"].name
+    return selections
+
+
+def select_stager_component() -> dict:
+    """Prompt for stager variant and return as a config key."""
+    options = _get_stager_options()
+    c = _pick("Stager", options)
+    return {f"component_stager": c["path"].name} if c else {}
+
+
 def assemble_implant(cfg: dict = None) -> bool:
     section("Assemble Implant")
     chosen = {}

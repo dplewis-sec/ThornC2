@@ -24,6 +24,7 @@ try:
     from bab.lnk      import do_lnk
     from bab.zip      import embed_in_zip
     from bab.generate import generate_implant, generate_station, list_generators
+    from bab.assemble import select_implant_components, select_stager_component
     HAS_BUILDER = True
 except ImportError as _bab_err:
     HAS_BUILDER  = False
@@ -103,10 +104,18 @@ class BuildMixin:
         edit_build_cfg(cfg)
 
     def _submit_build(self, build_type: str):
-        """Submit a compile job to the C2 server and register it with the build monitor."""
+        """Prompt for component selections, then submit the job to the C2 server."""
+        cfg = self._build_cfg()
+
+        # Prompt for component selections locally before sending to server
+        print()
+        if build_type in ("all", "zip", "implant"):
+            cfg.update(select_implant_components())
+        if build_type in ("all", "zip", "stager"):
+            cfg.update(select_stager_component())
+
         s, url = self._session()
         if not s: return
-        cfg  = self._build_cfg()
         resp = check(s.post(f"{url}/api/build", json={"type": build_type, "config": cfg}))
         if not resp: return
         try:
