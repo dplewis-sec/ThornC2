@@ -23,7 +23,7 @@ except ImportError:
     sys.exit(1)
 
 from cli.ui  import (
-    RESET, BOLD, GREEN, GREY,
+    RESET, BOLD, GREEN, RED, GREY,
     ok, err, info, warn, bold, cyan, grey, green, primary,
     set_theme, get_themes, THEMES,
 )
@@ -237,6 +237,107 @@ class RatMonitor:
         sys.stdout.flush()
 
 
+# ── Build monitor ─────────────────────────────────────────────────────────────
+
+class BuildMonitor:
+    """Background thread: polls queued server build jobs and notifies on completion."""
+    INTERVAL = 5  # seconds between polls
+
+    def __init__(self, console):
+        self._console  = console
+        self._pending  = {}   # job_id -> build_type string
+        self._lock     = threading.Lock()
+        self._running  = False
+        self._thread   = None
+
+    def start(self):
+        self._running = True
+        self._thread  = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._running = False
+
+    def add_job(self, job_id: str, build_type: str):
+        with self._lock:
+            self._pending[job_id] = build_type
+
+    def _loop(self):
+        while self._running:
+            try:
+                self._poll()
+            except Exception:
+                pass
+            for _ in range(self.INTERVAL * 10):
+                if not self._running:
+                    return
+                time.sleep(0.1)
+
+    def _poll(self):
+        with self._lock:
+            pending = dict(self._pending)
+        if not pending:
+            return
+        s, url = get_session()
+        if not s:
+            return
+        done = []
+        for job_id, build_type in pending.items():
+            try:
+                resp = s.get(f"{url}/api/build/{job_id}", timeout=5)
+            except Exception:
+                continue
+            if not resp.ok:
+                continue
+            try:
+                data = resp.json()
+            except Exception:
+                continue
+            status = data.get("status", "running")
+            if status == "done":
+                done.append(job_id)
+                artifacts = data.get("artifacts", [])
+                self._download(s, url, job_id, artifacts)
+                self._notify(build_type, success=True, artifacts=artifacts)
+            elif status == "failed":
+                done.append(job_id)
+                self._notify(build_type, success=False, artifacts=[])
+        with self._lock:
+            for job_id in done:
+                self._pending.pop(job_id, None)
+
+    def _download(self, s, url, job_id, artifacts):
+        out_dir = Path(__file__).parent / "backdoors"
+        for art in artifacts:
+            name = art["name"]
+            try:
+                r = s.get(f"{url}/api/build/{job_id}/artifact/{name}", timeout=30)
+            except Exception:
+                continue
+            if not r.ok:
+                continue
+            if "stager" in name:
+                dest = out_dir / "stagers" / name
+            else:
+                dest = out_dir / "implant" / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(r.content)
+
+    def _notify(self, build_type: str, success: bool, artifacts: list):
+        if success:
+            arts = f"  {grey(str(len(artifacts)) + ' file(s) saved to backdoors/')}" if artifacts else ""
+            msg  = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}{arts}\n"
+        else:
+            msg  = f"\n  {RED}◆{RESET}  {bold('Build failed')}  {cyan(build_type)}\n"
+        if HAS_READLINE:
+            buf = readline.get_line_buffer()
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.write(self._console._raw_prompt + buf)
+        else:
+            sys.stdout.write(msg)
+        sys.stdout.flush()
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _rl_wrap(s: str) -> str:
@@ -250,10 +351,11 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
 
     def __init__(self):
         super().__init__()
-        self.active_rat   = None   # full rat_id string
-        self.rat_cache    = []     # cached rat list for tab completion
-        self.module_cache = []     # cached module list for # indexing
-        self._monitor     = RatMonitor(self)
+        self.active_rat    = None   # full rat_id string
+        self.rat_cache     = []     # cached rat list for tab completion
+        self.module_cache  = []     # cached module list for # indexing
+        self._monitor      = RatMonitor(self)
+        self._build_monitor = BuildMonitor(self)
         self._update_prompt()
 
         if HAS_READLINE:
@@ -299,10 +401,12 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
             warn("Not configured — run: config <url> <api_key>  or  config list")
         print()
         self._monitor.start()
+        self._build_monitor.start()
         try:
             super().cmdloop(intro="")
         finally:
             self._monitor.stop()
+            self._build_monitor.stop()
             if HAS_READLINE:
                 try:
                     readline.write_history_file(str(HISTORY_PATH))
