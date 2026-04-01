@@ -2,6 +2,7 @@ import fs from "fs"
 import stream from "stream"
 import path from 'path'
 import { randomBytes } from 'crypto'
+import { spawn } from 'child_process'
 const __dirname = path.resolve()
 import * as dotenv from 'dotenv'
 dotenv.config()
@@ -1671,6 +1672,93 @@ fastify.route({
     if (!user) { reply.code(404).send({ error: 'user not found' }); return }
     const result = db.prepare(`DELETE FROM user_implants WHERE user_id = ? AND imp_id = ?`).run(user.id, req.params.imp_id)
     reply.send({ revoked: result.changes > 0 })
+  }
+})
+
+// ── Server-side builds ────────────────────────────────────────────────────────
+
+const build_jobs = new Map()  // job_id → {status, lines, artifacts, started}
+
+const BUILD_ARTIFACTS = [
+  path.join(__dirname, 'backdoors', 'stagers', 'stager_release.exe'),
+  path.join(__dirname, 'backdoors', 'implant', 'beacon.bin'),
+  path.join(__dirname, 'backdoors', 'implant', 'implant_patched.exe'),
+]
+
+// POST /api/build — start a build job on the server
+fastify.route({
+  method: ['POST'],
+  url: '/api/build',
+  handler: async function (req, reply) {
+    if (!req.currentUser?.isAdmin) {
+      return reply.code(403).send({ error: 'Admin only' })
+    }
+    const { type, config } = req.body || {}
+    if (!['all', 'stager', 'implant'].includes(type)) {
+      return reply.code(400).send({ error: 'type must be all | stager | implant' })
+    }
+    if (!config || typeof config !== 'object') {
+      return reply.code(400).send({ error: 'config must be a JSON object' })
+    }
+
+    const job_id = randomBytes(8).toString('hex')
+    const job = { status: 'running', lines: [], artifacts: [], started: Date.now() }
+    build_jobs.set(job_id, job)
+
+    const build_script = path.join(__dirname, 'builder', 'server_build.py')
+    const proc = spawn('python3', [build_script, '--type', type, '--config', JSON.stringify(config)], {
+      cwd: __dirname,
+      env: { ...process.env },
+    })
+
+    const push = (data) => data.toString().split('\n').filter(l => l.trim()).forEach(l => job.lines.push(l))
+    proc.stdout.on('data', push)
+    proc.stderr.on('data', push)
+
+    proc.on('close', (code) => {
+      job.status = code === 0 ? 'done' : 'failed'
+      job.artifacts = BUILD_ARTIFACTS
+        .filter(p => fs.existsSync(p))
+        .map(p => ({ name: path.basename(p), size: fs.statSync(p).size }))
+    })
+
+    return reply.send({ job_id })
+  }
+})
+
+// GET /api/build/:id — poll job status and output
+fastify.route({
+  method: ['GET'],
+  url: '/api/build/:id',
+  handler: async function (req, reply) {
+    const job = build_jobs.get(req.params.id)
+    if (!job) return reply.code(404).send({ error: 'Job not found' })
+    return reply.send({
+      status: job.status,
+      lines: job.lines,
+      artifacts: job.artifacts,
+      started: job.started,
+    })
+  }
+})
+
+// GET /api/build/:id/artifact/:filename — download a build artifact
+fastify.route({
+  method: ['GET'],
+  url: '/api/build/:id/artifact/:filename',
+  handler: async function (req, reply) {
+    const job = build_jobs.get(req.params.id)
+    if (!job) return reply.code(404).send({ error: 'Job not found' })
+    const filename = req.params.filename.replace(/[^a-zA-Z0-9_\-\.]/g, '')
+    const artifact = job.artifacts.find(a => a.name === filename)
+    if (!artifact) return reply.code(404).send({ error: 'Artifact not found' })
+    // Resolve actual path from BUILD_ARTIFACTS list
+    const filepath = BUILD_ARTIFACTS.find(p => path.basename(p) === filename)
+    if (!filepath || !fs.existsSync(filepath)) {
+      return reply.code(404).send({ error: 'File not found on disk' })
+    }
+    reply.header('Content-Disposition', `attachment; filename="${filename}"`)
+    return reply.type('application/octet-stream').send(fs.readFileSync(filepath))
   }
 })
 

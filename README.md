@@ -219,10 +219,11 @@ sudo apt install mingw-w64
 From the CLI:
 
 ```
-build config          set AES key, IV, station URL, C2 URL, relay port, cover redirect, implant ID
-build all             assemble → compile → patch → thornldr
-build stager          stager only
-build implant         implant only
+build config          set AES key, IV, station URL, C2 URL, relay port, filenames, implant ID
+build all             assemble → compile → patch → thornldr  (local Rust required)
+build stager          stager only  (local Rust required)
+build implant         implant only  (local Rust required)
+build server [all|stager|implant]  run the build on the C2 server; artifacts downloaded when done
 build jscript         obfuscated JScript dropper
 build lnk             LNK phishing shortcut
 build zip             ZIP with smuggled shellcode
