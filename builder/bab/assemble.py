@@ -96,9 +96,17 @@ def _get_stager_options() -> list:
 
 # ── Interactive selection ─────────────────────────────────────────────────────
 
-def _pick(label: str, options: list) -> dict | None:
+def _pick(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> dict | None:
     if not options:
         return None
+    # Auto-select from config (by directory name, case-insensitive)
+    if cfg and cfg_key:
+        preset = cfg.get(f"component_{cfg_key}", "").strip().lower()
+        if preset:
+            match = next((o for o in options if o["path"].name.lower() == preset), None)
+            if match:
+                info(f"{label:<16} {match['title']}  {bold('(config)')}")
+                return match
     if len(options) == 1:
         info(f"{label:<16} {options[0]['title']}")
         return options[0]
@@ -167,12 +175,12 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
 
-def assemble_implant() -> bool:
+def assemble_implant(cfg: dict = None) -> bool:
     section("Assemble Implant")
     chosen = {}
     for ct in IMPLANT_COMPONENTS:
         options = _get_implant_components(ct)
-        c = _pick(ct.capitalize(), options)
+        c = _pick(ct.capitalize(), options, cfg_key=ct, cfg=cfg)
         if c:
             chosen[ct] = c
         elif ct == "main":
@@ -203,10 +211,10 @@ def assemble_implant() -> bool:
     ok("Implant crate assembled")
     return True
 
-def assemble_stager() -> bool:
+def assemble_stager(cfg: dict = None) -> bool:
     section("Assemble Stager")
     options = _get_stager_options()
-    chosen  = _pick("Stager", options)
+    chosen  = _pick("Stager", options, cfg_key="stager", cfg=cfg)
     if not chosen:
         err("No stager components found in code_snippets/stagers/Rust/")
         return False

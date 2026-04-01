@@ -142,14 +142,14 @@ def patch_implant(cfg: dict) -> bool:
 
 # ── Compound build helpers ────────────────────────────────────────────────────────
 def build_stager(cfg: dict) -> bool:
-    if not assemble_stager():
+    if not assemble_stager(cfg):
         return False
     if compile_cargo("stager"):
         return patch_stager(cfg)
     return False
 
 def build_implant(cfg: dict) -> bool:
-    if not assemble_implant():
+    if not assemble_implant(cfg):
         return False
     if compile_cargo("implant"):
         if patch_implant(cfg):

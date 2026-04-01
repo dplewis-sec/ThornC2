@@ -1726,6 +1726,7 @@ fastify.route({
     const proc = spawn('python3', [build_script, '--type', type, '--config', JSON.stringify(config)], {
       cwd: __dirname,
       env: { ...process.env },
+      stdio: ['ignore', 'pipe', 'pipe'],
     })
 
     const push = (data) => data.toString().split('\n').filter(l => l.trim()).forEach(l => job.lines.push(l))
