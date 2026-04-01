@@ -316,7 +316,8 @@ class BuildMonitor:
                 continue
             if not r.ok:
                 continue
-            if "stager" in name:
+            ext = Path(name).suffix.lower()
+            if ext in (".zip",) or "stager" in name:
                 dest = out_dir / "stagers" / name
             else:
                 dest = out_dir / "implant" / name

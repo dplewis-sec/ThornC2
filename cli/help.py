@@ -44,7 +44,7 @@ class HelpMixin:
             ("build implant",                  "Queue implant compile on server"),
             ("build jscript",                  "Generate obfuscated JScript stager  (local)"),
             ("build lnk",                      "Generate LNK shortcut  (local)"),
-            ("build zip",                      "Build everything, package into ZIP  (local)"),
+            ("build zip",                      "Queue full pipeline + ZIP packaging on server"),
             ("build deliver",                  "Push stager to active rat via PowerShell"),
             ("build encrypt <file> [out]",     "AES-encrypt a shellcode file for shellcode_load"),
             ("build thornldr",                 "Recompile ThornLDR stub (clears cache)"),

