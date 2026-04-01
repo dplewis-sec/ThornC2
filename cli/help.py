@@ -6,17 +6,21 @@ from .ui import bold, cyan, grey, orange, err, pad
 class HelpMixin:
 
     # Shown only when a rat is active
-    _RAT_CMDS = ("Active Rat", [
-        ("shell [relay_host:port]",         "Reverse shell via station TCP relay"),
-        ('command "<cmd>" [-w] [-t <s>]',  "Dispatch a single command"),
-        ("run <#|id> [key=value ...]",     "Dispatch any module by # or ID"),
+    _RAT_CMDS = ("Active Rat  (select one first with: use <rat_id>)", [
+        (None, "Tasking workflow: queue a task → implant picks it up on next beacon → retrieve output"),
+        ('command "<cmd>"',                "Queue a shell command  (shortcut for shell_exec module)"),
+        ('command "<cmd>" -w [-t <s>]',   "Queue and wait for output (default timeout 60s)"),
+        ("modules [search]",              "List modules with # index  (required before run)"),
+        ("run <#|module_id> [k=v ...]",   "Queue any module by # or ID with optional parameters"),
+        ("tasks",                          "List pending and completed tasks for this rat"),
+        ("output <task_id>",               "Retrieve full output of a completed task"),
+        (None, "Other"),
+        ("shell [relay_host:port]",        "Interactive reverse shell via station TCP relay"),
         ("sleep <ms>",                     "Update beacon sleep interval"),
         ("shellcode <local_path>",         "Encrypt and deliver shellcode inline"),
         ("upload <local> <remote>",        "Push a file to the rat"),
         ("download <remote> <local>",      "Pull a file from the rat"),
         ("die",                            "Kill the implant"),
-        ("tasks",                          "Task history"),
-        ("output <task_id>",               "Show full task output"),
     ])
 
     # All command groups — used by do_help
@@ -36,12 +40,13 @@ class HelpMixin:
             ("shellcode",                      "List shellcode files"),
         ]),
         ("build", "Build & Generate", [
-            (None, "Build"),
+            (None, "Build  (local Rust required unless using 'build server')"),
             ("build",                          "Show build config + status"),
-            ("build config",                   "Edit payload config (key/IV/URL/imp_id)"),
-            ("build all",                      "Full pipeline: stager + implant + donut"),
+            ("build config",                   "Edit payload config (key/IV/URLs/filenames/imp_id)"),
+            ("build all",                      "Full pipeline: stager + implant + ThornLDR shellcode"),
             ("build stager",                   "Compile + patch stager only"),
-            ("build implant",                  "Compile + patch + donut implant only"),
+            ("build implant",                  "Compile + patch + ThornLDR shellcode only"),
+            ("build server [all|stager|implant]", "Run build on C2 server, download artifacts when done"),
             ("build jscript",                  "Generate obfuscated JScript stager"),
             ("build lnk",                      "Generate LNK shortcut"),
             ("build zip",                      "Build everything, package into ZIP"),
@@ -65,7 +70,11 @@ class HelpMixin:
             ("revoke <username> <imp_id>",     "Remove a user's access to an implant ID"),
         ]),
         ("system", "System", [
-            ("config <url> <api_key>",         "Save connection settings"),
+            ("config <url> <api_key>",         "Save/update the default connection profile"),
+            ("config <name> <url> <api_key>",  "Save a named connection profile"),
+            ("config list",                    "List all profiles  (* = active)"),
+            ("config use <name>",              "Switch active profile"),
+            ("config del <name>",              "Delete a profile"),
             ("reload",                         "Reload modules from disk"),
             ("theme [name]",                   "Switch colour theme"),
             ("help all",                       "Full command reference"),
