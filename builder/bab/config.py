@@ -45,6 +45,7 @@ DEFAULT_CONFIG = {
     "lnk_tool_path":   "tools/lnk-it-up",
     # ZIP embed
     "zip_stager_name": "OneDriveSetup.exe",
+    "zip_filename":    "Invoice.zip",
 }
 
 # ── Persistence ───────────────────────────────────────────────────────────────────
@@ -110,6 +111,8 @@ def show_config(cfg: dict):
         ("Stager File",  cfg.get("stager_filename", "OneDriveSetup.exe"), "filename served from station"),
         ("Stager URL",   cfg.get("stager_url", ""),      "derived: station/backdoors/stagers/<filename>"),
         ("Implant File", cfg.get("implant_filename", "ActivityReport"), "implant output filename"),
+        ("ZIP Filename", cfg.get("zip_filename", "Invoice.zip"),         "output ZIP file"),
+        ("ZIP Stager",   cfg.get("zip_stager_name", "OneDriveSetup.exe"), "stager name inside the ZIP"),
     ]
     for name, val, note in fields:
         note_str = f"  {grey(note)}" if note else ""
@@ -139,6 +142,10 @@ def edit_config(cfg: dict) -> dict:
     cfg["stager_filename"]  = prompt("Stager filename         ", cfg.get("stager_filename",  "OneDriveSetup.exe"))
     cfg["implant_filename"] = prompt("Implant filename        ", cfg.get("implant_filename", "ActivityReport"))
     cfg["stager_url"] = cfg["station"].rstrip("/") + "/backdoors/stagers/" + cfg["stager_filename"]
+
+    print(grey("\n  ZIP packaging:"))
+    cfg["zip_filename"]    = prompt("ZIP output filename     ", cfg.get("zip_filename",    "Invoice.zip"))
+    cfg["zip_stager_name"] = prompt("Stager name inside ZIP  ", cfg.get("zip_stager_name", "OneDriveSetup.exe"))
 
 
     save_config(cfg)
