@@ -69,6 +69,8 @@ class HelpMixin:
             ("config list",                    "List all profiles  (* = active)"),
             ("config use <name>",              "Switch active profile"),
             ("config del <name>",              "Delete a profile"),
+            ("telegram <bot_token> <chat_id>", "Enable Telegram notifications for your account"),
+            ("telegram off",                   "Disable Telegram notifications"),
             ("reload",                         "Reload modules from disk"),
             ("theme [name]",                   "Switch colour theme"),
             ("help all",                       "Full command reference"),

@@ -94,6 +94,25 @@ class UsersMixin:
             warn(f"No access entry found for {username} / {imp_id}")
 
 
+    def do_telegram(self, arg):
+        """telegram <bot_token> <chat_id>  |  telegram off  —  Set or clear Telegram notifications"""
+        parts = arg.strip().split()
+        s, url = self._session()
+        if not s: return
+        if parts and parts[0].lower() == "off":
+            resp = check(s.delete(f"{url}/api/me/telegram"))
+            if resp:
+                ok("Telegram notifications disabled.")
+            return
+        if len(parts) != 2:
+            err("Usage: telegram <bot_token> <chat_id>")
+            info("       telegram off   — disable notifications")
+            return
+        bot_token, chat_id = parts
+        resp = check(s.put(f"{url}/api/me/telegram", json={"bot_token": bot_token, "chat_id": chat_id}))
+        if resp:
+            ok("Telegram notifications enabled for your account.")
+
     def do_userdel(self, arg):
         """userdel <username>  —  Delete an operator account"""
         username = arg.strip()

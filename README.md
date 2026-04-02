@@ -78,8 +78,6 @@ Create `.env` in the project root:
 ```env
 API_KEY=<random-string>      # bootstrap admin key
 SOCKET_KEY=<random-string>   # socket.io auth token
-TELEGRAM_BOT_TOKEN=<bot-token>   # optional: Telegram notifications
-TELEGRAM_CHAT_ID=<chat-id>       # optional: Telegram chat/channel ID
 ```
 
 Generate strong values with:
@@ -224,6 +222,13 @@ thorn » config https://myc2domain.com <alice-api-key>
 ```
 
 Operators without a grant for a given implant ID cannot see, task, or delete its rats.
+
+Each operator can configure their own Telegram notifications:
+
+```
+thorn » telegram <bot_token> <chat_id>    enable — notified on new rat check-ins you can access
+thorn » telegram off                      disable
+```
 
 ---
 
