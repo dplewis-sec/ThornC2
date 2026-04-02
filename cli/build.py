@@ -68,19 +68,20 @@ class BuildMixin:
     # ── build ─────────────────────────────────────────────────────────────────
 
     def do_build(self, arg):
-        """build [config|all|stager|implant|jscript|lnk|zip|deliver|encrypt]  —  Payload builder"""
+        """build [show|config|implant|stager|jscript|lnk|zip|station|thornldr|encrypt|deliver]  —  Payload builder"""
         parts = arg.strip().split()
         sub   = parts[0].lower() if parts else ""
 
         if not self._build_guard(): return
         dispatch = {
+            "show":     self._do_build_status,
             "config":   self._do_build_config,
-            "all":      self._do_build_all,
-            "stager":   self._do_build_stager,
-            "implant":  self._do_build_implant,
+            "implant":  lambda: self._do_build_implant_cmd(parts[1].lower() if len(parts) > 1 else ""),
+            "stager":   lambda: self._do_build_stager_cmd(parts[1].lower() if len(parts) > 1 else ""),
             "jscript":  self._do_build_jscript,
             "lnk":      self._do_build_lnk,
             "zip":      self._do_build_zip,
+            "station":  self._do_build_station,
             "deliver":  self._do_build_deliver,
             "encrypt":  lambda: self._do_build_encrypt(parts[1:]),
             "thornldr": self._do_build_thornldr,
@@ -88,12 +89,12 @@ class BuildMixin:
         if sub in dispatch:
             dispatch[sub]()
         else:
-            self._do_build_status()
+            self.do_help("build")
 
     def _do_build_status(self):
         cfg  = self._build_cfg()
         show_build_cfg(cfg)
-        subs = "config · all · stager · implant · jscript · lnk · zip · deliver · encrypt"
+        subs = "show · config · implant · stager · jscript · lnk · zip · station · thornldr · encrypt · deliver"
         print(f"  {bold('Subcommands:')}  {grey(subs)}\n")
 
     def _do_build_config(self):
@@ -133,6 +134,36 @@ class BuildMixin:
     def _do_build_stager(self):
         self._submit_build("stager")
 
+    def _do_build_stager_cmd(self, lang: str):
+        if not lang:
+            generators = list_generators()
+            print(f"\n  {bold('Available stager languages:')}")
+            print(f"    {cyan('rust'):<16}  {grey('compiled Windows x64  (queued on server)')}")
+            for l, types in generators.items():
+                if "stager" in types:
+                    print(f"    {cyan(l.lower()):<16}  {grey('interpreted')}")
+            print()
+            return
+        if lang == "rust":
+            self._do_build_stager()
+        else:
+            self.do_generate(f"stager {lang}")
+
+    def _do_build_implant_cmd(self, lang: str):
+        if not lang:
+            generators = list_generators()
+            print(f"\n  {bold('Available implant languages:')}")
+            print(f"    {cyan('rust'):<16}  {grey('compiled Windows x64  (queued on server)')}")
+            for l, types in generators.items():
+                if "implant" in types:
+                    print(f"    {cyan(l.lower()):<16}  {grey('interpreted')}")
+            print()
+            return
+        if lang == "rust":
+            self._do_build_implant()
+        else:
+            self.do_generate(lang)
+
     def _do_build_implant(self):
         self._submit_build("implant")
 
@@ -140,6 +171,9 @@ class BuildMixin:
         """Force-recompile the ThornLDR stub and update the cache."""
         if not self._build_guard(require_cargo=True): return
         _rebuild_thornldr_stub()
+
+    def _do_build_station(self):
+        self.do_generate("station")
 
     def _do_build_jscript(self):
         jscript_stager(self._build_cfg())
@@ -188,9 +222,16 @@ class BuildMixin:
         encrypt_shellcode_file(input_path, output_path, self._build_cfg())
 
     def complete_build(self, text, line, begidx, endidx):
-        subs = ["config", "all", "stager", "implant", "jscript", "lnk", "zip", "deliver", "encrypt"]
-        if any(s in line for s in ["encrypt"]):
+        subs = ["show", "config", "implant ", "stager ", "jscript", "lnk", "zip", "station", "thornldr", "encrypt", "deliver"]
+        if "encrypt" in line:
             return self._path_complete(text, line, begidx)
+        gens = list_generators()
+        if "implant " in line:
+            langs = ["rust"] + [l.lower() for l in gens if "implant" in gens[l]]
+            return [l for l in langs if l.startswith(text)]
+        if "stager " in line:
+            langs = ["rust"] + [l.lower() for l in gens if "stager" in gens[l]]
+            return [l for l in langs if l.startswith(text)]
         return [s for s in subs if s.startswith(text)]
 
     # ── generate ──────────────────────────────────────────────────────────────
@@ -205,8 +246,8 @@ class BuildMixin:
             print(f"\n  {bold('Available generators:')}")
             for lang, types in generators.items():
                 print(f"    {cyan(lang.lower()):<16}  {grey('  ·  '.join(types))}")
-            print(f"\n  {grey('generate <language>'):<38}  build implant")
-            print(f"  {grey('generate station <language>'):<38}  build station")
+            print(f"\n  {grey('build <language>'):<38}  build implant")
+            print(f"  {grey('build station'):<38}  build station")
             print()
             return
 

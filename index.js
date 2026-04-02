@@ -1707,8 +1707,8 @@ fastify.route({
   method: ['POST'],
   url: '/api/build',
   handler: async function (req, reply) {
-    if (!req.currentUser?.isAdmin) {
-      return reply.code(403).send({ error: 'Admin only' })
+    if (!req.currentUser) {
+      return reply.code(401).send({ error: 'Unauthorized' })
     }
     const { type, config } = req.body || {}
     if (!['all', 'stager', 'implant', 'zip'].includes(type)) {

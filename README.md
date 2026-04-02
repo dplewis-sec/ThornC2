@@ -42,12 +42,34 @@ The TCP relay runs as a second listener on the station. For interactive shells, 
 
 ## Quick Start (Development)
 
-**Requirements:** Node.js 18+, Python 3.8+, npm
+**Requirements:** Node.js 18.13, Python 3.8+, Docker
+
+**1. Install Node.js 18.13:**
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt install -y nodejs
+```
+
+**2. Install Docker:**
+
+```bash
+sudo apt install -y docker.io
+```
+
+**3. Clone and install dependencies:**
 
 ```bash
 git clone <repo>
 cd ThornC2
 npm install
+```
+
+**4. Set up Python virtual environment:**
+
+```bash
+python3 -m venv .thorn
+source .thorn/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -90,6 +112,8 @@ If the C2 server is already running and you just need to connect as an operator,
 ```bash
 git clone <repo>
 cd ThornC2
+python3 -m venv .thorn
+source .thorn/bin/activate
 pip install -r requirements.txt
 python3 thorn.py
 ```
@@ -216,17 +240,21 @@ sudo apt install mingw-w64
 
 > **Cross-compilation:** ThornLDR is built from source using the same MinGW toolchain. No external tools or Docker required.
 
+Compile jobs run on the C2 server in the background — you get a pop-up notification when done and artifacts are downloaded to `backdoors/` automatically.
+
 From the CLI:
 
 ```
-build config          set AES key, IV, station URL, C2 URL, relay port, filenames, implant ID
-build all             assemble → compile → patch → thornldr  (local Rust required)
-build stager          stager only  (local Rust required)
-build implant         implant only  (local Rust required)
-build server [all|stager|implant]  run the build on the C2 server; artifacts downloaded when done
-build jscript         obfuscated JScript dropper
-build lnk             LNK phishing shortcut
-build zip             ZIP with smuggled shellcode
+build config                  set AES key, IV, station URL, C2 URL, relay port, filenames, implant ID
+build implant <language>      build implant  (rust: queued on server; python/powershell: assembled locally)
+build stager <language>       build stager   (rust: queued on server)
+build station                 assemble station from component snippets
+build zip                     queue full pipeline + ZIP packaging on server
+build jscript                 generate obfuscated JScript stager  (local)
+build lnk                     generate LNK phishing shortcut  (local)
+build thornldr                recompile ThornLDR stub (clears cache)
+build encrypt <file>          AES-encrypt a shellcode file for shellcode_load
+build deliver                 push stager to active rat via PowerShell
 ```
 
 `build config` prompts for several fields:
@@ -234,16 +262,6 @@ build zip             ZIP with smuggled shellcode
 - **C2 URL** — what the station calls back to (the Thorn API address)
 - **Relay port** — TCP port on the station for reverse shell sessions (default `4444`)
 - **Cover redirect** — URL non-beacon traffic is 301'd to (default `https://www.microsoft.com`)
-
-Artifacts are written to `backdoors/` at the project root.
-
-For interpreted implants and stations (Python, PowerShell, Ruby):
-
-```
-generate                      list available generators
-generate python               assemble Python implant
-generate station python       assemble Python station
-```
 
 ---
 
@@ -264,8 +282,8 @@ pip install dnslib
 
 ```
 build config                  set Station base URL → c2.example.com
-generate station python       select DNS TXT channel, enter domain + Thorn API URL
-build implant                 select DNS TXT channel at picker
+build station                 select Python station, DNS TXT channel, enter domain + Thorn API URL
+build implant rust            select DNS TXT channel at component picker
 sudo python3 backdoors/stations/station_python_<ts>.py
 ```
 

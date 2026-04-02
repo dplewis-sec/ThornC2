@@ -21,7 +21,7 @@ class HelpMixin:
 
     # All command groups — used by do_help
     _HELP_GROUPS = [
-        ("rats", "Rats", [
+        ("rat", "Rats", [
             ("rats",                           "List all rats"),
             ("use <# | rat_id>",               "Set active rat context"),
             ("back",                           "Clear active rat context"),
@@ -35,29 +35,28 @@ class HelpMixin:
             ("stations [search]",              "List generated stations"),
             ("shellcode",                      "List shellcode files"),
         ]),
-        ("build", "Build & Generate", [
-            (None, "Build  (compiled on C2 server; notified when done)"),
-            ("build",                          "Show build config + status"),
+        ("build", "Build", [
+            (None, "Config"),
+            ("build show",                     "Show build config + status"),
             ("build config",                   "Edit payload config (key/IV/URLs/filenames/imp_id)"),
-            ("build all",                      "Queue full pipeline on server: stager + implant + ThornLDR"),
-            ("build stager",                   "Queue stager compile on server"),
-            ("build implant",                  "Queue implant compile on server"),
-            ("build jscript",                  "Generate obfuscated JScript stager  (local)"),
-            ("build lnk",                      "Generate LNK shortcut  (local)"),
+            (None, "Implant"),
+            ("build implant <language>",       "Build implant"),
+            (None, "Stager"),
+            ("build stager <language>",        "Build stager"),
             ("build zip",                      "Queue full pipeline + ZIP packaging on server"),
-            ("build deliver",                  "Push stager to active rat via PowerShell"),
-            ("build encrypt <file> [out]",     "AES-encrypt a shellcode file for shellcode_load"),
+            ("build jscript",                  "Generate obfuscated JScript stager"),
+            ("build lnk",                      "Generate LNK shortcut"),
+            (None, "Utilities"),
+            ("build station",                  "Assemble station from component snippets"),
             ("build thornldr",                 "Recompile ThornLDR stub (clears cache)"),
-            (None, "Generate"),
-            ("generate",                       "List available generators"),
-            ("generate <language>",            "Assemble implant from component snippets"),
-            ("generate station <language>",    "Assemble station from component snippets"),
+            ("build encrypt <file> [out]",     "AES-encrypt a shellcode file for shellcode_load"),
+            ("build deliver",                  "Push stager to active rat via PowerShell download-exec"),
         ]),
         ("logs", "Logs", [
             ("log [--imp <id>] [--rat <id>] [--limit <n>]", "Show activity log (newest first)"),
             ("report [--imp <id>] [filename]", "Export engagement report as markdown"),
         ]),
-        ("users", "Users", [
+        ("user", "Users", [
             ("users",                          "List operators and their implant access"),
             ("useradd <username>",             "Create operator account and print API key"),
             ("userdel <username>",             "Delete an operator account"),
@@ -120,3 +119,10 @@ class HelpMixin:
         print(f"    {pad(cyan('help <section>'), 38)}  {grey('show commands for a section')}")
         print(f"    {pad(cyan('help all'), 38)}  {grey('full command reference')}")
         print()
+
+    # Section shortcuts — typing the section name shows its help
+    def do_rat(self, arg):       self.do_help("rat")
+    def do_user(self, arg):      self.do_help("user")
+    def do_resources(self, arg): self.do_help("resources")
+    def do_logs(self, arg):      self.do_help("logs")
+    def do_system(self, arg):    self.do_help("system")

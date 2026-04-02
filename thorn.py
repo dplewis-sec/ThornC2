@@ -228,12 +228,10 @@ class RatMonitor:
         short = rat_id[:24] + "…" if len(rat_id) > 24 else rat_id
         msg   = f"\n  {GREEN}◆{RESET}  {bold('New rat checked in')}  {cyan(short)}\n"
         # cyan() is called at notify time so it always uses the current theme
+        sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
-            buf = readline.get_line_buffer()
-            sys.stdout.write(f"\r\033[K{msg}")
-            sys.stdout.write(self._console._raw_prompt + buf)
-        else:
-            sys.stdout.write(msg)
+            sys.stdout.write(self._console._raw_prompt)
+            readline.redisplay()
         sys.stdout.flush()
 
 
@@ -330,12 +328,10 @@ class BuildMonitor:
             msg  = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}{arts}\n"
         else:
             msg  = f"\n  {RED}◆{RESET}  {bold('Build failed')}  {cyan(build_type)}\n"
+        sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
-            buf = readline.get_line_buffer()
-            sys.stdout.write(f"\r\033[K{msg}")
-            sys.stdout.write(self._console._raw_prompt + buf)
-        else:
-            sys.stdout.write(msg)
+            sys.stdout.write(self._console._raw_prompt)
+            readline.redisplay()
         sys.stdout.flush()
 
 
