@@ -1721,7 +1721,7 @@ fastify.route({
     build_jobs.set(job_id, job)
 
     const build_script = path.join(__dirname, 'builder', 'server_build.py')
-    const proc = spawn('python3', [build_script, '--type', type, '--config', JSON.stringify(config)], {
+    const proc = spawn('python3', ['-B', build_script, '--type', type, '--config', JSON.stringify(config)], {
       cwd: __dirname,
       env: { ...process.env },
       stdio: ['ignore', 'pipe', 'pipe'],
