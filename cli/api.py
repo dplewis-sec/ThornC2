@@ -84,6 +84,31 @@ def delete_profile(name: str) -> bool:
     _save_store(store)
     return True
 
+def save_telegram(bot_token: str, chat_id: str):
+    """Persist Telegram credentials into the active profile."""
+    store = _load_store()
+    active = store.get("active")
+    if active and active in store["profiles"]:
+        store["profiles"][active]["telegram_bot_token"] = bot_token
+        store["profiles"][active]["telegram_chat_id"]   = chat_id
+        _save_store(store)
+
+def clear_telegram():
+    """Remove Telegram credentials from the active profile."""
+    store = _load_store()
+    active = store.get("active")
+    if active and active in store["profiles"]:
+        store["profiles"][active].pop("telegram_bot_token", None)
+        store["profiles"][active].pop("telegram_chat_id",   None)
+        _save_store(store)
+
+def load_telegram() -> tuple:
+    """Return (bot_token, chat_id) from the active profile, or (None, None)."""
+    cfg = load_config()
+    if not cfg:
+        return None, None
+    return cfg.get("telegram_bot_token"), cfg.get("telegram_chat_id")
+
 def save_theme(theme: str):
     """Persist theme into the active profile."""
     store = _load_store()

@@ -31,7 +31,7 @@ from cli.api import (
     VERSION, CONFIG_PATH, HISTORY_PATH,
     load_config, get_session,
     list_profiles, save_profile, switch_profile, delete_profile,
-    save_theme, normalise_url,
+    save_theme, normalise_url, load_telegram,
 )
 from cli.rats  import RatsMixin
 from cli.build import BuildMixin
@@ -227,12 +227,12 @@ class RatMonitor:
     def _notify(self, rat_id):
         short = rat_id[:24] + "…" if len(rat_id) > 24 else rat_id
         msg   = f"\n  {GREEN}◆{RESET}  {bold('New rat checked in')}  {cyan(short)}\n"
-        # cyan() is called at notify time so it always uses the current theme
         sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
             sys.stdout.write(self._console._raw_prompt)
             readline.redisplay()
         sys.stdout.flush()
+        _telegram_rat_notify(rat_id)
 
 
 # ── Build monitor ─────────────────────────────────────────────────────────────
@@ -336,6 +336,27 @@ class BuildMonitor:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _telegram_rat_notify(rat_id: str):
+    """Fire-and-forget Telegram notification for a new rat check-in."""
+    import threading
+    def _send():
+        try:
+            import urllib.request, json as _json
+            bot_token, chat_id = load_telegram()
+            if not bot_token or not chat_id:
+                return
+            short = rat_id[:24] + "…" if len(rat_id) > 24 else rat_id
+            text  = f"🌑 *New rat checked in*\n`{short}`"
+            data  = _json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}).encode()
+            req   = urllib.request.Request(
+                f"https://api.telegram.org/bot{bot_token}/sendMessage",
+                data=data, headers={"Content-Type": "application/json"}, method="POST",
+            )
+            urllib.request.urlopen(req, timeout=5)
+        except Exception:
+            pass
+    threading.Thread(target=_send, daemon=True).start()
 
 def _rl_wrap(s: str) -> str:
     """Wrap ANSI escape sequences with readline non-printing markers \\001/\\002."""
