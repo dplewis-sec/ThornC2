@@ -74,7 +74,9 @@ def embed_in_zip(cfg: dict) -> bool:
         return False
 
     stager_name = cfg.get("zip_stager_name", "OneDriveSetup.exe")
-    zip_name    = cfg.get("zip_filename", Path(Path(lnk_name).stem).stem + ".zip")
+    _zip_cfg    = cfg.get("zip_filename")
+    zip_name    = _zip_cfg if _zip_cfg else Path(Path(lnk_name).stem).stem + ".zip"
+    info(f"zip_filename cfg={_zip_cfg!r}  →  {zip_name}")
     zip_path    = lnk_dir / zip_name
     lnk_dir.mkdir(parents=True, exist_ok=True)
 

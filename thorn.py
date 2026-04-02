@@ -297,7 +297,7 @@ class BuildMonitor:
                 done.append(job_id)
                 artifacts = data.get("artifacts", [])
                 self._download(s, url, job_id, artifacts)
-                self._notify(build_type, success=True, artifacts=artifacts, lines=[])
+                self._notify(build_type, success=True, artifacts=artifacts, lines=data.get("lines", []))
             elif status == "failed":
                 done.append(job_id)
                 self._notify(build_type, success=False, artifacts=[], lines=data.get("lines", []))
@@ -330,7 +330,9 @@ class BuildMonitor:
                     f"\r\033[K    {GREY}{a['name']}{RESET}\n"
                     for a in artifacts
                 )
-                msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}\n{arts_lines}"
+                tail = [l for l in lines[-8:] if l.strip()] if lines else []
+                log  = "".join(f"\r\033[K    {GREY}{l}{RESET}\n" for l in tail)
+                msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}\n{arts_lines}{log}"
             else:
                 msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}  {grey('(no artifacts)')}\n"
         else:
