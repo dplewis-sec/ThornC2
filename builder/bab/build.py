@@ -91,6 +91,11 @@ def patch_stager(cfg: dict) -> bool:
     buf[pos:pos + 16] = iv
     src.write_bytes(bytes(buf))
     ok(f"Stager key/IV patched  ({src.stat().st_size // 1024} KB)")
+    stager_name = cfg.get("stager_filename", "").strip()
+    if stager_name and stager_name != "stager_release.exe":
+        dest = src.parent / stager_name
+        shutil.copy2(src, dest)
+        ok(f"backdoors/stagers/{stager_name}  ({dest.stat().st_size // 1024} KB)")
     return True
 
 
@@ -155,7 +160,14 @@ def build_implant(cfg: dict) -> bool:
         if patch_implant(cfg):
             from .loader import thornldr_implant
             pe_path = BUILD_DIR / "implant_patched.exe"
-            return thornldr_implant(pe_path)
+            if thornldr_implant(pe_path):
+                impl_name = cfg.get("implant_filename", "").strip()
+                if impl_name:
+                    src  = IMPLANT_OUT / "beacon.bin"
+                    dest = IMPLANT_OUT / (impl_name + ".bin")
+                    shutil.copy2(src, dest)
+                    ok(f"backdoors/implant/{dest.name}  ({dest.stat().st_size // 1024} KB)")
+                return True
     return False
 
 def build_all(cfg: dict) -> bool:

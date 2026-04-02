@@ -340,22 +340,13 @@ class BuildMonitor:
 def _telegram_rat_notify(rat_id: str):
     """Fire-and-forget Telegram notification for a new rat check-in."""
     import threading
+    from cli.users import _telegram_send
     def _send():
-        try:
-            import urllib.request, json as _json
-            bot_token, chat_id = load_telegram()
-            if not bot_token or not chat_id:
-                return
-            short = rat_id[:24] + "…" if len(rat_id) > 24 else rat_id
-            text  = f"🌑 *New rat checked in*\n`{short}`"
-            data  = _json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}).encode()
-            req   = urllib.request.Request(
-                f"https://api.telegram.org/bot{bot_token}/sendMessage",
-                data=data, headers={"Content-Type": "application/json"}, method="POST",
-            )
-            urllib.request.urlopen(req, timeout=5)
-        except Exception:
-            pass
+        bot_token, chat_id = load_telegram()
+        if not bot_token or not chat_id:
+            return
+        short = rat_id[:24] + "\u2026" if len(rat_id) > 24 else rat_id
+        _telegram_send(bot_token, chat_id, f"\U0001f311 *New rat checked in*\n`{short}`")
     threading.Thread(target=_send, daemon=True).start()
 
 def _rl_wrap(s: str) -> str:

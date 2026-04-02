@@ -19,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from bab.build import build_all, build_stager, build_implant
 from bab.zip   import embed_in_zip
-from bab.config import save_config
 
 
 def main():
@@ -29,7 +28,6 @@ def main():
     args = p.parse_args()
 
     cfg = json.loads(args.config)
-    save_config(cfg)
 
     if args.type == "all":
         success = build_all(cfg)

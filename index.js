@@ -1551,12 +1551,17 @@ fastify.route({
     description: 'List operator accounts (usernames only, no keys)',
     tags: ['Users'],
     summary: 'list users',
-    response: { 200: { type: 'array', items: { type: 'object' } } }
+    response: { 200: { type: 'array', items: { type: 'object', properties: {
+      id:      { type: 'string' },
+      username: { type: 'string' },
+      imp_ids: { type: 'array', items: { type: 'string' } }
+    }, additionalProperties: false } } }
   },
   handler: async function (req, reply) {
     const users = db.prepare(`SELECT id, username FROM users ORDER BY username`).all()
     reply.send(users.map(u => ({
-      ...u,
+      id:      u.id,
+      username: u.username,
       imp_ids: db.prepare(`SELECT imp_id FROM user_implants WHERE user_id = ?`).all(u.id).map(r => r.imp_id)
     })))
   }
@@ -1704,6 +1709,13 @@ fastify.route({
       return reply.code(400).send({ error: 'config must be a JSON object' })
     }
 
+    // Auto-grant the submitting user access to the imp_id they're building for
+    // so that when the rat checks in they can see it without needing admin intervention
+    if (!req.currentUser.isAdmin && config.imp_id) {
+      db.prepare(`INSERT OR IGNORE INTO user_implants (user_id, imp_id) VALUES (?, ?)`)
+        .run(req.currentUser.id, config.imp_id)
+    }
+
     const job_id = randomBytes(8).toString('hex')
     const job = { status: 'running', lines: [], artifacts: [], started: Date.now() }
     build_jobs.set(job_id, job)
@@ -1721,7 +1733,10 @@ fastify.route({
 
     proc.on('close', (code) => {
       job.status = code === 0 ? 'done' : 'failed'
-      if (code === 0) job.artifacts = scan_artifacts(job.started)
+      if (code === 0) {
+        job.artifacts = scan_artifacts(job.started)
+        job.artifacts.forEach(a => { try { fs.chmodSync(a.filepath, 0o644) } catch (_) {} })
+      }
     })
 
     return reply.send({ job_id })

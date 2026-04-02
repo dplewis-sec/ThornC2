@@ -1,7 +1,24 @@
 """UsersMixin — operator account management commands."""
 
+import urllib.request, json as _json
+
 from .ui import ok, err, info, warn, bold, cyan, grey, table
-from .api import check, save_telegram, clear_telegram
+from .api import check, save_telegram, clear_telegram, load_telegram
+
+
+def _telegram_send(bot_token: str, chat_id: str, text: str):
+    """Send a Telegram message synchronously. Returns True on success, error string on failure."""
+    try:
+        data = _json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}).encode()
+        req  = urllib.request.Request(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            data=data, headers={"Content-Type": "application/json"}, method="POST",
+        )
+        resp = urllib.request.urlopen(req, timeout=10)
+        body = _json.loads(resp.read())
+        return True if body.get("ok") else body.get("description", "unknown error")
+    except Exception as e:
+        return str(e)
 
 
 class UsersMixin:
@@ -95,19 +112,41 @@ class UsersMixin:
 
 
     def do_telegram(self, arg):
-        """telegram <bot_token> <chat_id>  |  telegram off  —  Set or clear Telegram notifications"""
+        """telegram <bot_token> <chat_id>  |  telegram test  |  telegram off"""
         parts = arg.strip().split()
-        if parts and parts[0].lower() == "off":
+        sub   = parts[0].lower() if parts else ""
+
+        if sub == "off":
             clear_telegram()
             ok("Telegram notifications disabled.")
             return
+
+        if sub == "test":
+            bot_token, chat_id = load_telegram()
+            if not bot_token or not chat_id:
+                err("No Telegram credentials saved — run: telegram <bot_token> <chat_id>")
+                return
+            result = _telegram_send(bot_token, chat_id, "🌑 *Thorn C2* — test notification")
+            if result is True:
+                ok("Test message sent successfully.")
+            else:
+                err(f"Telegram send failed: {result}")
+            return
+
         if len(parts) != 2:
             err("Usage: telegram <bot_token> <chat_id>")
+            info("       telegram test  — send a test message with saved credentials")
             info("       telegram off   — disable notifications")
             return
+
         bot_token, chat_id = parts
         save_telegram(bot_token, chat_id)
-        ok("Telegram notifications enabled — stored in local profile.")
+        result = _telegram_send(bot_token, chat_id, "🌑 *Thorn C2* — notifications enabled")
+        if result is True:
+            ok("Telegram notifications enabled — test message sent.")
+        else:
+            err(f"Credentials saved but test send failed: {result}")
+            info("Check your bot token and chat ID.")
 
     def do_userdel(self, arg):
         """userdel <username>  —  Delete an operator account"""

