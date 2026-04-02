@@ -30,13 +30,18 @@ def err(msg: str):
 def info(msg: str):
     print(f"  {grey('·')} {msg}")
 
+class BuildAborted(Exception):
+    """Raised when the user aborts a prompt with Ctrl+C."""
+    pass
+
+
 def prompt(label: str, current: str, validator=None) -> str:
     while True:
         try:
             val = input(f"  {cyan(label)} {grey(f'[{current}]')}: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
-            return current
+            raise BuildAborted("Aborted.")
         if not val:
             return current
         if validator:

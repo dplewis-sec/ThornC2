@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from .ui     import section, ok, err, info, prompt, cyan, grey
+from .ui     import section, ok, err, info, prompt, cyan, grey, BuildAborted
 from .config import ROOT, save_config, resolve_dir
 from .build  import run_cmd
 
@@ -46,8 +46,11 @@ def do_lnk(cfg: dict):
     try:
         idx_str  = input(f"  {cyan('Select type')} {grey('[Enter to keep]')}: ").strip()
         lnk_type = _LNK_TYPES[int(idx_str)][0] if idx_str else cur_type
-    except (ValueError, IndexError, EOFError, KeyboardInterrupt):
+    except (ValueError, IndexError):
         lnk_type = cur_type
+    except (EOFError, KeyboardInterrupt):
+        print()
+        raise BuildAborted("Aborted.")
     print()
 
     lnk_name   = prompt("Output filename         ", cfg.get("lnk_name", "Invoice.pdf"))
@@ -62,8 +65,11 @@ def do_lnk(cfg: dict):
     try:
         idx_s    = input(f"  {cyan('Icon index')} {grey(f'[{cur_icon_idx}]')}: ").strip()
         icon_idx = int(idx_s) if idx_s else cur_icon_idx
-    except (ValueError, EOFError, KeyboardInterrupt):
+    except ValueError:
         icon_idx = cur_icon_idx
+    except (EOFError, KeyboardInterrupt):
+        print()
+        raise BuildAborted("Aborted.")
     out_dir = prompt("Output directory        ", cfg.get("lnk_output_dir", "./backdoors/stagers/"))
 
     cfg.update({

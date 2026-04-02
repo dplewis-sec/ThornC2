@@ -38,6 +38,7 @@ from cli.build import BuildMixin
 from cli.users import UsersMixin
 from cli.log   import LogMixin
 from cli.help  import HelpMixin
+from builder.bab.ui import BuildAborted
 
 # ── Banner ────────────────────────────────────────────────────────────────────
 
@@ -433,6 +434,12 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.C
     def onecmd(self, line):
         try:
             return super().onecmd(line)
+        except BuildAborted as e:
+            info(str(e))
+            return False
+        except KeyboardInterrupt:
+            info("Aborted.")
+            return False
         except Exception as e:
             err(str(e))
             return False

@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .config import HERE, ROOT
-from .ui import section, ok, err, info, prompt, cyan, grey, bold
+from .ui import section, ok, err, info, prompt, cyan, grey, bold, BuildAborted
 
 SNIPPETS_DIR    = HERE.parent / "code_snippets" / "implants_and_stations"
 IMPLANTS_OUT    = ROOT / "backdoors" / "implants"
@@ -90,7 +90,7 @@ def _pick_component(component_type: str, components: list) -> dict | None:
             raw = input(f"  Select [0]: ").strip() or "0"
         except (EOFError, KeyboardInterrupt):
             print()
-            return components[0]
+            raise BuildAborted("Aborted.")
         if raw.isdigit() and int(raw) < len(components):
             return components[int(raw)]
         err("Invalid selection")

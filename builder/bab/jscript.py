@@ -7,7 +7,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from .ui     import section, ok, err, info, prompt, cyan, grey
+from .ui     import section, ok, err, info, prompt, cyan, grey, BuildAborted
 from .config import HERE, save_config, validate_url, resolve_dir
 from .build  import run_cmd
 
@@ -150,15 +150,15 @@ def do_stager(cfg: dict):
     try:
         key_raw = input(f"  {cyan('RC4 key (blank = Base64)')}: ").strip()
     except (EOFError, KeyboardInterrupt):
-        key_raw = ""
         print()
+        raise BuildAborted("Aborted.")
 
     try:
         mini   = input(f"  {cyan('Minify with uglifyjs? (y/N)')}: ").strip().lower() == "y"
         do_zip = input(f"  {cyan('Zip output? (y/N)')}: ").strip().lower() == "y"
     except (EOFError, KeyboardInterrupt):
-        mini = do_zip = False
         print()
+        raise BuildAborted("Aborted.")
 
     cfg["stager_url"]    = url
     cfg["stager_name"]   = name

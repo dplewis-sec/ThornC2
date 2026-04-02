@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 from .config import HERE, BUILD_DIR
-from .ui import section, ok, err, info, bold
+from .ui import section, ok, err, info, bold, BuildAborted
 
 SNIPPETS_ROOT    = HERE.parent / "code_snippets"
 IMPLANTS_SNIPPETS = SNIPPETS_ROOT / "implants_and_stations" / "Rust"
@@ -118,7 +118,7 @@ def _pick(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> dic
             raw = input("  Select [0]: ").strip() or "0"
         except (EOFError, KeyboardInterrupt):
             print()
-            return options[0]
+            raise BuildAborted("Aborted.")
         if raw.isdigit() and int(raw) < len(options):
             return options[int(raw)]
         err("Invalid selection")
