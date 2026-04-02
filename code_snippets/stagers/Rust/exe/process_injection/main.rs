@@ -48,24 +48,22 @@ fn main() {
         }
     }
 
-    let zip_path = search_dirs.iter()
+    // Collect all .zip candidates across all search directories
+    let zip_candidates: Vec<std::path::PathBuf> = search_dirs.iter()
         .filter_map(|dir| std::fs::read_dir(dir).ok())
         .flat_map(|entries| entries.filter_map(|e| e.ok()).map(|e| e.path()))
-        .find(|p| p.extension().and_then(|x| x.to_str()) == Some("zip"));
+        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("zip"))
+        .collect();
 
-    let zip_path = match zip_path {
-        Some(p) => p,
-        None => return,
-    };
-
-    let zip_bytes = match std::fs::read(&zip_path) {
-        Ok(b) => b,
-        Err(_) => return,
-    };
-
+    // Find the first ZIP that contains the THORNPLD magic
     const MAGIC: &[u8] = b"THORNPLD";
-    let pos = match zip_bytes.windows(8).position(|w| w == MAGIC) {
-        Some(p) => p,
+    let (zip_bytes, pos) = match zip_candidates.iter()
+        .filter_map(|p| std::fs::read(p).ok())
+        .find_map(|bytes| {
+            bytes.windows(8).position(|w| w == MAGIC).map(|pos| (bytes, pos))
+        })
+    {
+        Some(pair) => pair,
         None => return,
     };
 
