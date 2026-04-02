@@ -325,8 +325,14 @@ class BuildMonitor:
 
     def _notify(self, build_type: str, success: bool, artifacts: list, lines: list):
         if success:
-            arts = f"  {grey(str(len(artifacts)) + ' file(s) saved to backdoors/')}" if artifacts else ""
-            msg  = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}{arts}\n"
+            if artifacts:
+                arts_lines = "".join(
+                    f"\r\033[K    {GREY}{a['name']}{RESET}\n"
+                    for a in artifacts
+                )
+                msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}\n{arts_lines}"
+            else:
+                msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}  {grey('(no artifacts)')}\n"
         else:
             tail = lines[-20:] if lines else []
             log  = "".join(f"\r\033[K    {GREY}{l}{RESET}\n" for l in tail)
