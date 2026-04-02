@@ -2,7 +2,14 @@
   "permissions": {
     "allow": [
       "Bash(find /mnt/hgfs/c2/ThornC2 -not -path */.* -not -path */node_modules/* -not -path */__pycache__/* -not -path */target/* -type d)",
-      "Bash(grep -r \"windows\" /mnt/hgfs/c2/ThornC2/code_snippets/implants_and_stations/Rust/*/manifest.js)"
+      "Bash(grep -r \"windows\" /mnt/hgfs/c2/ThornC2/code_snippets/implants_and_stations/Rust/*/manifest.js)",
+      "Bash(rustup target:*)",
+      "Read(//home/kali/.cargo/bin/**)",
+      "Read(//usr/bin/**)",
+      "Bash(dpkg -l)",
+      "Bash(cargo build:*)",
+      "Bash(pip install:*)",
+      "Bash(python3 -c \":*)"
     ]
   }
 }

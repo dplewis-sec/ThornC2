@@ -4,7 +4,7 @@
   "url": "http://172.202.30.12",
   "imp_id": "AlexTest",
   "loader_url": "http://172.202.30.12/shellcode/beacon.bin",
-  "stager_url": "http://172.202.30.12/shellcode/OneDriveSetup.exe",
+  "stager_url": "http://172.202.30.12/backdoors/stagers/TestSetup.exe",
   "stager_name": "Test",
   "stager_output": "./backdoors/stagers/",
   "lnk_tool_path": "/Users/dlewis/tools/lnk-it-up",
@@ -19,5 +19,14 @@
   "lnk_decoy_name": "ActivityReport.pdf",
   "c2_url": "https://thornvalley.org",
   "relay_port": 4444,
-  "cover_redirect": "https://www.microsoft.com"
+  "cover_redirect": "https://www.microsoft.com",
+  "stager_filename": "TestSetup.exe",
+  "implant_filename": "TestImp",
+  "component_channel": "http_winhttp",
+  "component_evasion": "none",
+  "component_execution": "os_shell",
+  "zip_filename": "NewTest.zip",
+  "zip_stager_name": "NewFile.exe",
+  "stager_inject_target": "C:\\Windows\\System32\\RuntimeBroker.exe",
+  "stager_ppid_proc": "explorer.exe"
 }
