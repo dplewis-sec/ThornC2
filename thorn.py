@@ -297,10 +297,10 @@ class BuildMonitor:
                 done.append(job_id)
                 artifacts = data.get("artifacts", [])
                 self._download(s, url, job_id, artifacts)
-                self._notify(build_type, success=True, artifacts=artifacts)
+                self._notify(build_type, success=True, artifacts=artifacts, lines=[])
             elif status == "failed":
                 done.append(job_id)
-                self._notify(build_type, success=False, artifacts=[])
+                self._notify(build_type, success=False, artifacts=[], lines=data.get("lines", []))
         with self._lock:
             for job_id in done:
                 self._pending.pop(job_id, None)
@@ -323,12 +323,14 @@ class BuildMonitor:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(r.content)
 
-    def _notify(self, build_type: str, success: bool, artifacts: list):
+    def _notify(self, build_type: str, success: bool, artifacts: list, lines: list):
         if success:
             arts = f"  {grey(str(len(artifacts)) + ' file(s) saved to backdoors/')}" if artifacts else ""
             msg  = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}{arts}\n"
         else:
-            msg  = f"\n  {RED}◆{RESET}  {bold('Build failed')}  {cyan(build_type)}\n"
+            tail = lines[-20:] if lines else []
+            log  = "".join(f"\r\033[K    {GREY}{l}{RESET}\n" for l in tail)
+            msg  = f"\n  {RED}◆{RESET}  {bold('Build failed')}  {cyan(build_type)}\n{log}"
         sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
             sys.stdout.write(self._console._raw_prompt)
