@@ -330,7 +330,7 @@ class BuildMonitor:
                     f"\r\033[K    {GREY}{a['name']}{RESET}\n"
                     for a in artifacts
                 )
-                tail = [l for l in lines[-8:] if l.strip()] if lines else []
+                tail = [l for l in lines[:4] + lines[-8:] if l.strip()] if lines else []
                 log  = "".join(f"\r\033[K    {GREY}{l}{RESET}\n" for l in tail)
                 msg = f"\n  {GREEN}◆{RESET}  {bold('Build complete')}  {cyan(build_type)}\n{arts_lines}{log}"
             else:

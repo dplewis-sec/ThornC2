@@ -28,6 +28,8 @@ def main():
     args = p.parse_args()
 
     cfg = json.loads(args.config)
+    print(f"[debug] cfg keys: {sorted(cfg.keys())}", flush=True)
+    print(f"[debug] zip_filename={cfg.get('zip_filename')!r}  zip_stager_name={cfg.get('zip_stager_name')!r}", flush=True)
 
     if args.type == "all":
         success = build_all(cfg)
