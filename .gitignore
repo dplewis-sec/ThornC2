@@ -9,6 +9,7 @@ test.txt
 *.csv
 *.zip
 .env
+.claude/
 
 # compiled artifacts
 backdoors/
