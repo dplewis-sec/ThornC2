@@ -17,6 +17,7 @@ backdoors/
 builder/backdoors/
 builder/src/implant/target/
 builder/src/stager/target/
+loader/target/
 builder/bab/__pycache__/
 builder/__pycache__/
 
