@@ -16,6 +16,7 @@ const manifest = {
       "features": [
         "Win32_Foundation",
         "Win32_Networking_WinHttp",
+        "Win32_Security",
         "Win32_System_Memory",
         "Win32_System_Threading"
       ]
