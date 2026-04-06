@@ -17,8 +17,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from bab.build import build_all, build_stager, build_implant
-from bab.zip   import embed_in_zip
+from bab.build  import build_all, build_stager, build_implant
+from bab.zip    import embed_in_zip
+from bab.loader import rebuild_stub
 
 
 def main():
@@ -28,6 +29,13 @@ def main():
     args = p.parse_args()
 
     cfg = json.loads(args.config)
+
+    # Always rebuild the ThornLDR stub from the current loader source before
+    # wrapping the implant.  The cached stub (tools/thornldr_stub.bin) may be
+    # stale (e.g. from a previous session with debug code) and would silently
+    # produce a broken blob.
+    if args.type in ("all", "implant", "zip"):
+        rebuild_stub()
 
     if args.type == "all":
         success = build_all(cfg)
