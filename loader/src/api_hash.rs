@@ -37,10 +37,6 @@ pub const HASH_GET_PROC_ADDRESS: u32 = djb2(b"GetProcAddress");
 pub const HASH_EXIT_THREAD:      u32 = djb2(b"ExitThread");
 pub const HASH_TLS_ALLOC:        u32 = djb2(b"TlsAlloc");
 pub const HASH_TLS_SET_VALUE:    u32 = djb2(b"TlsSetValue");
-// Debug-only helpers — resolved optionally, debug_write no-ops if null
-pub const HASH_CREATE_FILE_A:    u32 = djb2(b"CreateFileA");
-pub const HASH_WRITE_FILE:       u32 = djb2(b"WriteFile");
-pub const HASH_CLOSE_HANDLE:     u32 = djb2(b"CloseHandle");
 
 // ── Function pointer types ────────────────────────────────────────────────────
 pub type FnVirtualAlloc   = unsafe extern "system" fn(*mut u8, usize, u32, u32) -> *mut u8;
@@ -50,12 +46,6 @@ pub type FnGetProcAddress = unsafe extern "system" fn(*mut u8, *const u8) -> *mu
 pub type FnExitThread     = unsafe extern "system" fn(u32) -> !;
 pub type FnTlsAlloc       = unsafe extern "system" fn() -> u32;
 pub type FnTlsSetValue    = unsafe extern "system" fn(u32, *mut u8) -> i32;
-// CreateFileA(lpFileName, Access, ShareMode, Security, Creation, Flags, Template) -> HANDLE
-pub type FnCreateFileA    = unsafe extern "system" fn(*const u8, u32, u32, *mut u8, u32, u32, *mut u8) -> *mut u8;
-// WriteFile(hFile, lpBuffer, nBytes, lpWritten, lpOverlapped) -> BOOL
-pub type FnWriteFile      = unsafe extern "system" fn(*mut u8, *const u8, u32, *mut u32, *mut u8) -> i32;
-// CloseHandle(hObject) -> BOOL
-pub type FnCloseHandle    = unsafe extern "system" fn(*mut u8) -> i32;
 
 /// Walk a module's export table and return the address of the function
 /// whose uppercased name hashes to `hash`, or null if not found.
