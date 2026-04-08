@@ -24,6 +24,7 @@
   "implant_filename": "goblin",
   "component_channel": "http_winhttp",
   "component_evasion": "none",
+  "component_evasion_note": "comma-separated to combine, e.g. amsi_etw_patch,anti_debug",
   "component_execution": "os_shell",
   "component_stager": "direct_exec",
   "loader_features": [],

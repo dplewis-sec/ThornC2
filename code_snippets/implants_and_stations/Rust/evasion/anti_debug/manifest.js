@@ -15,7 +15,7 @@ const manifest = {
       "version": "0.58",
       "features": [
         "Win32_System_Diagnostics_Debug",
-        "Win32_System_Threading"
+        "Win32_System_Kernel"
       ]
     }
   }

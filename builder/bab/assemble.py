@@ -123,6 +123,51 @@ def _pick(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> dic
             return options[int(raw)]
         err("Invalid selection")
 
+
+def _pick_multi(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> list:
+    """Like _pick but allows selecting multiple options (comma-separated indices).
+
+    Config value is a comma-separated list of directory names, e.g.
+    "amsi_etw_patch,anti_debug".  "none" is accepted and filtered out —
+    selecting only "none" produces an empty active list (no-op evade()).
+    """
+    if not options:
+        return []
+    # Auto-select from config
+    if cfg and cfg_key:
+        preset = cfg.get(f"component_{cfg_key}", "").strip()
+        if preset:
+            names   = {n.strip().lower() for n in preset.split(",")}
+            matches = [o for o in options if o["path"].name.lower() in names]
+            if matches:
+                titles = ", ".join(m["title"] for m in matches)
+                info(f"{label:<16} {titles}  {bold('(config)')}")
+                return matches
+    if len(options) == 1:
+        info(f"{label:<16} {options[0]['title']}")
+        return [options[0]]
+    print(f"\n  {bold(label)} (comma-separated, e.g. 0,2):")
+    for i, o in enumerate(options):
+        print(f"    [{i}]  {o['title']}")
+    while True:
+        try:
+            raw = input("  Select [0]: ").strip() or "0"
+        except (EOFError, KeyboardInterrupt):
+            print()
+            raise BuildAborted("Aborted.")
+        parts   = [p.strip() for p in raw.split(",")]
+        indices = []
+        valid   = True
+        for p in parts:
+            if p.isdigit() and int(p) < len(options):
+                indices.append(int(p))
+            else:
+                valid = False
+                break
+        if valid and indices:
+            return [options[i] for i in indices]
+        err("Invalid selection — enter comma-separated indices, e.g. 0,2")
+
 # ── Cargo.toml generation ─────────────────────────────────────────────────────
 
 def _merge_deps(deps_list: list) -> dict:
@@ -161,16 +206,57 @@ def _gen_cargo_toml(crate_name: str, deps: dict, profile: list) -> str:
         lines.append(f"{key} = {val}")
     return "\n".join(lines) + "\n"
 
+# ── Evasion combiner ─────────────────────────────────────────────────────────
+
+def _generate_combined_evasion(selected: list) -> str:
+    """Generate a single evasion.rs that calls evade() from each selected component.
+
+    Each component's evasion.rs is wrapped in its own inner module to avoid
+    name collisions (constants, helper functions, etc.).  The outer evade()
+    calls each inner evade() in selection order.
+
+    Selecting only "none" produces an empty evade() body.
+    """
+    active = [c for c in selected if c["path"].name != "none"]
+    if not active:
+        return "pub fn evade() {}\n"
+
+    parts     = []
+    mod_names = []
+    for c in active:
+        rs = next((f for f in c["path"].iterdir() if f.suffix == ".rs"), None)
+        if rs is None:
+            continue
+        mod_name = "ev_" + c["path"].name.replace("-", "_")
+        content  = rs.read_text()
+        parts.append(f"mod {mod_name} {{\n{content}}}")
+        mod_names.append(mod_name)
+
+    if not mod_names:
+        return "pub fn evade() {}\n"
+
+    calls = "\n    ".join(f"{m}::evade();" for m in mod_names)
+    parts.append(f"\npub fn evade() {{\n    {calls}\n}}")
+    return "\n\n".join(parts) + "\n"
+
+
 # ── Assembly ──────────────────────────────────────────────────────────────────
 
 def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
-    """Write assembled source files into BUILD_DIR/<label>/ and return the dir."""
+    """Write assembled source files into BUILD_DIR/<label>/ and return the dir.
+
+    rs_files values may be either a Path (file is copied) or a str (content is
+    written directly — used for generated files such as combined evasion.rs).
+    """
     crate_dir = BUILD_DIR / label
     src_dir   = crate_dir / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
 
-    for filename, src_path in rs_files.items():
-        shutil.copy2(src_path, src_dir / filename)
+    for filename, src in rs_files.items():
+        if isinstance(src, Path):
+            shutil.copy2(src, src_dir / filename)
+        else:
+            (src_dir / filename).write_text(src)
 
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
@@ -181,9 +267,14 @@ def select_implant_components() -> dict:
     selections = {}
     for ct in IMPLANT_COMPONENTS:
         options = _get_implant_components(ct)
-        c = _pick(ct.capitalize(), options)   # no cfg → always prompts if >1 option
-        if c:
-            selections[f"component_{ct}"] = c["path"].name
+        if ct == "evasion":
+            chosen = _pick_multi(ct.capitalize(), options)
+            if chosen:
+                selections[f"component_{ct}"] = ",".join(c["path"].name for c in chosen)
+        else:
+            c = _pick(ct.capitalize(), options)
+            if c:
+                selections[f"component_{ct}"] = c["path"].name
     return selections
 
 
@@ -196,34 +287,47 @@ def select_stager_component() -> dict:
 
 def assemble_implant(cfg: dict = None) -> bool:
     section("Assemble Implant")
-    chosen = {}
+    chosen       = {}   # ct -> single component dict
+    chosen_multi = {}   # ct -> list of component dicts (evasion only)
+
     for ct in IMPLANT_COMPONENTS:
         options = _get_implant_components(ct)
-        c = _pick(ct.capitalize(), options, cfg_key=ct, cfg=cfg)
-        if c:
-            chosen[ct] = c
-        elif ct == "main":
-            err("No main/beacon_loop component found")
-            return False
+        if ct == "evasion":
+            ev_list = _pick_multi(ct.capitalize(), options, cfg_key=ct, cfg=cfg)
+            chosen_multi[ct] = ev_list if ev_list else []
+        else:
+            c = _pick(ct.capitalize(), options, cfg_key=ct, cfg=cfg)
+            if c:
+                chosen[ct] = c
+            elif ct == "main":
+                err("No main/beacon_loop component found")
+                return False
 
     if not chosen:
         err("No components found in code_snippets/implants_and_stations/Rust/")
         return False
 
-    # Collect .rs files and deps
+    # Collect .rs files and merged deps
     rs_files = {}
     all_deps = []
+
     for ct in IMPLANT_COMPONENTS:
-        if ct not in chosen:
-            continue
-        c = chosen[ct]
-        rs = next((f for f in c["path"].iterdir()
-                   if f.suffix == ".rs" and f.name not in ("manifest.js",)), None)
-        if not rs:
-            err(f"No .rs file in {c['path']}")
-            return False
-        rs_files[rs.name] = rs
-        all_deps.append(c["manifest"].get("cargo_deps", {}))
+        if ct == "evasion":
+            ev_list = chosen_multi.get("evasion", [])
+            # Merge deps from all selected evasion components
+            for c in ev_list:
+                all_deps.append(c["manifest"].get("cargo_deps", {}))
+            # Generate combined evasion.rs (handles "none" / empty list gracefully)
+            rs_files["evasion.rs"] = _generate_combined_evasion(ev_list)
+        elif ct in chosen:
+            c  = chosen[ct]
+            rs = next((f for f in c["path"].iterdir()
+                       if f.suffix == ".rs" and f.name not in ("manifest.js",)), None)
+            if not rs:
+                err(f"No .rs file in {c['path']}")
+                return False
+            rs_files[rs.name] = rs
+            all_deps.append(c["manifest"].get("cargo_deps", {}))
 
     cargo_toml = _gen_cargo_toml("implant", _merge_deps(all_deps), IMPLANT_PROFILE)
     _write_crate("implant", rs_files, cargo_toml)

@@ -10,9 +10,13 @@
 // is trivially bypassed by renaming the debugger binary.
 
 use windows::Win32::System::Diagnostics::Debug::{
-    GetThreadContext, IsDebuggerPresent, CONTEXT, CONTEXT_DEBUG_REGISTERS_AMD64,
+    GetThreadContext, IsDebuggerPresent, CONTEXT, CONTEXT_FLAGS,
 };
-use windows::Win32::System::Threading::{GetCurrentProcess, GetCurrentThread, PEB};
+use windows::Win32::System::Threading::GetCurrentThread;
+
+// CONTEXT_AMD64 (0x00100000) | CONTEXT_DEBUG_REGISTERS (0x00000010).
+// windows crate 0.58 does not export this combination as a named constant.
+const CONTEXT_DEBUG_REGISTERS_AMD64: CONTEXT_FLAGS = CONTEXT_FLAGS(0x0010_0010);
 
 pub fn evade() {
     if debugger_detected() {
@@ -27,7 +31,8 @@ fn debugger_detected() -> bool {
             return true;
         }
 
-        // Check 2: PEB BeingDebugged
+        // Check 2: PEB BeingDebugged — read via gs:[0x60]+2 without importing
+        // the PEB struct (avoids the Win32_System_Internals feature dependency).
         if peb_being_debugged() {
             return true;
         }
@@ -42,8 +47,32 @@ fn debugger_detected() -> bool {
 
 #[inline(always)]
 unsafe fn peb_being_debugged() -> bool {
-    let peb = read_peb();
-    (*peb).BeingDebugged != 0
+    // BeingDebugged is at PEB+2 (x64). We read the raw pointer from gs:[0x60]
+    // and index directly rather than importing the windows PEB struct.
+    #[cfg(target_arch = "x86_64")]
+    {
+        let peb: u64;
+        core::arch::asm!(
+            "mov {}, gs:[0x60]",
+            lateout(reg) peb,
+            options(nostack, pure, readonly),
+        );
+        if peb == 0 { return false; }
+        *(peb as *const u8).add(2) != 0
+    }
+    #[cfg(target_arch = "x86")]
+    {
+        let peb: u32;
+        core::arch::asm!(
+            "mov {:e}, fs:[0x30]",
+            lateout(reg) peb,
+            options(nostack, pure, readonly),
+        );
+        if peb == 0 { return false; }
+        *(peb as *const u8).add(2) != 0
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+    { false }
 }
 
 unsafe fn hardware_breakpoints_set() -> bool {
@@ -55,28 +84,4 @@ unsafe fn hardware_breakpoints_set() -> bool {
         return false;
     }
     ctx.Dr0 != 0 || ctx.Dr1 != 0 || ctx.Dr2 != 0 || ctx.Dr3 != 0
-}
-
-#[inline(always)]
-#[cfg(target_arch = "x86_64")]
-unsafe fn read_peb() -> *const PEB {
-    let out: u64;
-    core::arch::asm!(
-        "mov {}, gs:[0x60]",
-        lateout(reg) out,
-        options(nostack, pure, readonly),
-    );
-    out as *const PEB
-}
-
-#[inline(always)]
-#[cfg(target_arch = "x86")]
-unsafe fn read_peb() -> *const PEB {
-    let out: u32;
-    core::arch::asm!(
-        "mov {:e}, fs:[0x30]",
-        lateout(reg) out,
-        options(nostack, pure, readonly),
-    );
-    out as *const PEB
 }
