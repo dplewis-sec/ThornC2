@@ -34,8 +34,9 @@ def main():
     # wrapping the implant.  The cached stub (tools/thornldr_stub.bin) may be
     # stale (e.g. from a previous session with debug code) and would silently
     # produce a broken blob.
+    loader_features = cfg.get("loader_features") or None
     if args.type in ("all", "implant", "zip"):
-        rebuild_stub()
+        rebuild_stub(features=loader_features)
 
     if args.type == "all":
         success = build_all(cfg)

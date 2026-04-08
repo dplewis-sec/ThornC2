@@ -25,6 +25,8 @@
   "component_channel": "http_winhttp",
   "component_evasion": "none",
   "component_execution": "os_shell",
+  "component_stager": "direct_exec",
+  "loader_features": [],
   "zip_filename": "Thorn.zip",
   "zip_stager_name": "OneDriveInstaller.exe",
   "stager_inject_target": "C:\\Windows\\System32\\notepad.exe",

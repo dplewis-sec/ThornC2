@@ -164,7 +164,8 @@ def build_implant(cfg: dict) -> bool:
         if patch_implant(cfg):
             from .loader import thornldr_implant
             pe_path = BUILD_DIR / "implant_patched.exe"
-            if thornldr_implant(pe_path):
+            loader_features = cfg.get("loader_features") or None
+            if thornldr_implant(pe_path, features=loader_features):
                 impl_name = cfg.get("implant_filename", "").strip()
                 if impl_name:
                     src  = IMPLANT_OUT / "beacon.bin"

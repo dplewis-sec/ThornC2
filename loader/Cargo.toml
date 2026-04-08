@@ -5,6 +5,13 @@ edition  = "2021"
 build    = "build.rs"
 autolib  = false          # prevent src/lib.rs being auto-detected as a lib target
 
+[features]
+# module_stomp: walk the PEB in-process and overwrite a host DLL's RX section
+# instead of allocating private memory.  Disabled by default so the baseline
+# loader uses a plain VirtualAlloc RW → map → per-section VirtualProtect flow.
+# Enable with: cargo build --release --features module_stomp
+module_stomp = []
+
 [[bin]]
 name = "thornldr"
 path = "src/lib.rs"
