@@ -10,6 +10,7 @@ class HelpMixin:
         ("shell [relay_host:port]",         "Reverse shell via station TCP relay"),
         ('command "<cmd>" [-w] [-t <s>]',  "Dispatch a single command"),
         ("run <#|id> [key=value ...]",     "Dispatch any module by # or ID"),
+        ("sysinfo",                        "Dump process/user/OS info from rat"),
         ("sleep <ms>",                     "Update beacon sleep interval"),
         ("shellcode <local_path>",         "Encrypt and deliver shellcode inline"),
         ("upload <local> <remote>",        "Push a file to the rat"),
