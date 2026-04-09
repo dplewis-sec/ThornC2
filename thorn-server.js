@@ -1671,25 +1671,45 @@ fastify.route({
 const build_jobs = new Map()  // job_id → {status, lines, artifacts, started}
 // artifacts entries: { name, size, filepath }  (filepath is internal, not sent to client)
 
-const BUILD_SCAN_DIRS = [
-  path.join(__dirname, 'backdoors', 'stagers'),
-  path.join(__dirname, 'backdoors', 'implant'),
-]
+const STAGERS_DIR = path.join(__dirname, 'backdoors', 'stagers')
+const IMPLANT_DIR = path.join(__dirname, 'backdoors', 'implant')
 
-function scan_artifacts(since_ms) {
+// Return only the final deliverable files for a given build type + config.
+// Intermediate files (stager_release.exe, beacon.bin, implant_patched.exe)
+// are never included — they are internal build steps, not outputs.
+function collect_artifacts(type, config) {
   const results = []
-  for (const dir of BUILD_SCAN_DIRS) {
-    if (!fs.existsSync(dir)) continue
-    for (const f of fs.readdirSync(dir)) {
-      const fp = path.join(dir, f)
-      try {
-        const stat = fs.statSync(fp)
-        if (stat.isFile() && stat.mtimeMs >= since_ms) {
-          results.push({ name: f, size: stat.size, filepath: fp })
-        }
-      } catch (_) {}
-    }
+
+  const stager_name   = (config.stager_filename  || 'stager_release.exe').trim()
+  const implant_name  = (config.implant_filename  || '').trim()
+  const zip_name      = (config.zip_filename      || 'payload.zip').trim()
+
+  const try_add = (dir, name) => {
+    const fp = path.join(dir, name)
+    try {
+      const stat = fs.statSync(fp)
+      if (stat.isFile()) results.push({ name, size: stat.size, filepath: fp })
+    } catch (_) {}
   }
+
+  if (type === 'stager' || type === 'all') {
+    try_add(STAGERS_DIR, stager_name)
+  }
+
+  if (type === 'implant' || type === 'all') {
+    // Named .bin takes priority; fall back to beacon.bin if no implant_filename set
+    if (implant_name) {
+      try_add(IMPLANT_DIR, implant_name + '.bin')
+    } else {
+      try_add(IMPLANT_DIR, 'beacon.bin')
+    }
+    try_add(IMPLANT_DIR, 'implant_patched.exe')
+  }
+
+  if (type === 'zip') {
+    try_add(STAGERS_DIR, zip_name)
+  }
+
   return results
 }
 
@@ -1734,7 +1754,7 @@ fastify.route({
     proc.on('close', (code) => {
       job.status = code === 0 ? 'done' : 'failed'
       if (code === 0) {
-        job.artifacts = scan_artifacts(job.started)
+        job.artifacts = collect_artifacts(type, config)
         job.artifacts.forEach(a => { try { fs.chmodSync(a.filepath, 0o644) } catch (_) {} })
       }
     })
