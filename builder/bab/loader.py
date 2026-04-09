@@ -214,10 +214,6 @@ def thornldr_implant(pe_path: Path, features: list | None = None) -> bool:
     IMPLANT_OUT.mkdir(parents=True, exist_ok=True)
     out = IMPLANT_OUT / "beacon.bin"
     out.write_bytes(blob)
-
-    ok(f"backdoors/implant/beacon.bin  ({len(blob) // 1024} KB)")
-    info(f"  stub: {len(stub):,} B  |  PE: {len(pe_bytes):,} B  |  "
-         f"total: {len(blob):,} B")
     return True
 
 def rebuild_stub(features: list | None = None) -> bool:
