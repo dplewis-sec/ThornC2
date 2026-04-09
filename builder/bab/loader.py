@@ -19,7 +19,7 @@ from .ui     import section, ok, err, info
 from .cargo  import run_cmd, CARGO_ENV, _find_cargo
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-LOADER_DIR    = ROOT / "loader"
+LOADER_DIR    = ROOT / "tools" / "thornldr"
 LOADER_EXE    = LOADER_DIR / "target" / "x86_64-pc-windows-gnu" / "release" / "thornldr.exe"
 CACHED_STUB   = ROOT / "tools" / "thornldr_stub.bin"
 
