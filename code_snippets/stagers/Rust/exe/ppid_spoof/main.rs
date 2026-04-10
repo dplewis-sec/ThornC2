@@ -2,6 +2,7 @@ mod config;
 mod dynload;
 mod injection;
 mod ppid_spoof;
+mod syscall;
 mod utils;
 
 use aes::Aes256;
