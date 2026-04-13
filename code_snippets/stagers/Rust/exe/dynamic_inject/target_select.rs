@@ -20,10 +20,36 @@
 // injection.rs consumes the result and handles the actual memory operations.
 
 use std::ffi::c_void;
-use windows::Win32::System::Diagnostics::ToolHelp::PROCESSENTRY32;
 
 use crate::dynload;
 use crate::config;
+
+// Local PROCESSENTRY32 definition — inlined so we don't pull
+// Win32_System_Diagnostics_ToolHelp from the `windows` crate, which otherwise
+// embeds plaintext API names (CreateToolhelp32Snapshot, Process32First/Next)
+// in the binary regardless of dynamic resolution.
+#[repr(C)]
+#[derive(Clone, Copy)]
+#[allow(non_snake_case)]
+pub struct PROCESSENTRY32 {
+    pub dwSize:              u32,
+    pub cntUsage:            u32,
+    pub th32ProcessID:       u32,
+    pub th32DefaultHeapID:   usize,
+    pub th32ModuleID:        u32,
+    pub cntThreads:          u32,
+    pub th32ParentProcessID: u32,
+    pub pcPriClassBase:      i32,
+    pub dwFlags:             u32,
+    pub szExeFile:           [u8; 260],
+}
+
+impl Default for PROCESSENTRY32 {
+    fn default() -> Self {
+        // Safe: PROCESSENTRY32 is a C POD, all-zeros is a valid bit pattern.
+        unsafe { core::mem::zeroed() }
+    }
+}
 
 const TH32CS_SNAPPROCESS:   u32          = 0x00000002;
 const INVALID_HANDLE:       *mut c_void  = usize::MAX as *mut c_void;

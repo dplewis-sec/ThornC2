@@ -12,15 +12,7 @@ const manifest = {
   "parameters": [],
   "cargo_deps": {
     "aes": "0.8",
-    "cbc": "0.1",
-    "windows": {
-      "version": "0.58",
-      "features": [
-        "Win32_Foundation",
-        "Win32_System_Diagnostics_ToolHelp",
-        "Win32_System_Threading"
-      ]
-    }
+    "cbc": "0.1"
   }
 }
 export { manifest }

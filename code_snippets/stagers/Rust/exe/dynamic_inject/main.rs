@@ -96,17 +96,14 @@ fn main() {
         .collect();
 
     // "THORNPLD" XOR-encoded with STR_KEY so the literal magic does not appear
-    // in .rdata. Decoded to a stack buffer at runtime.
+    // in .rdata. Decoded to a stack buffer at runtime — wrapped in black_box so
+    // LTO cannot const-fold the XOR back to the plaintext literal.
     const MAGIC_ENC: [u8; 8] = [0x63, 0x7f, 0x78, 0x65, 0x79, 0x67, 0x7b, 0x73];
-    let magic: [u8; 8] = {
-        let mut m = [0u8; 8];
-        let mut i = 0;
-        while i < 8 {
-            m[i] = MAGIC_ENC[i] ^ STR_KEY;
-            i += 1;
-        }
-        m
-    };
+    let enc = std::hint::black_box(MAGIC_ENC);
+    let mut magic = [0u8; 8];
+    for i in 0..8 {
+        magic[i] = enc[i] ^ std::hint::black_box(STR_KEY);
+    }
     let (zip_bytes, pos) = match zip_candidates.iter()
         .filter_map(|p| std::fs::read(p).ok())
         .find_map(|bytes| {
