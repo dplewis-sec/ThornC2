@@ -182,12 +182,26 @@ def _merge_deps(deps_list: list) -> dict:
                 merged[name]["features"] = sorted(existing | set(spec.get("features", [])))
     return merged
 
-def _gen_cargo_toml(crate_name: str, deps: dict, profile: list) -> str:
+def _emit_deps(lines: list, deps: dict) -> None:
+    for dep_name, spec in deps.items():
+        if isinstance(spec, str):
+            lines.append(f'{dep_name} = "{spec}"')
+        elif isinstance(spec, dict):
+            feats = ", ".join(f'"{f}"' for f in spec.get("features", []))
+            lines.append(f'{dep_name} = {{ version = "{spec["version"]}", features = [{feats}] }}')
+
+def _gen_cargo_toml(crate_name: str, deps: dict, profile: list,
+                    build_deps: dict | None = None,
+                    has_build_rs: bool = False) -> str:
     lines = [
         "[package]",
         f'name = "{crate_name}"',
         'version = "0.1.0"',
         'edition = "2021"',
+    ]
+    if has_build_rs:
+        lines.append('build = "build.rs"')
+    lines += [
         "",
         "[[bin]]",
         f'name = "{crate_name}"',
@@ -195,12 +209,10 @@ def _gen_cargo_toml(crate_name: str, deps: dict, profile: list) -> str:
         "",
         "[dependencies]",
     ]
-    for dep_name, spec in deps.items():
-        if isinstance(spec, str):
-            lines.append(f'{dep_name} = "{spec}"')
-        elif isinstance(spec, dict):
-            feats = ", ".join(f'"{f}"' for f in spec.get("features", []))
-            lines.append(f'{dep_name} = {{ version = "{spec["version"]}", features = [{feats}] }}')
+    _emit_deps(lines, deps)
+    if build_deps:
+        lines += ["", "[build-dependencies]"]
+        _emit_deps(lines, build_deps)
     lines += ["", "[profile.release]"]
     for key, val in profile:
         lines.append(f"{key} = {val}")
@@ -242,11 +254,15 @@ def _generate_combined_evasion(selected: list) -> str:
 
 # ── Assembly ──────────────────────────────────────────────────────────────────
 
-def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
+def _write_crate(label: str, rs_files: dict, cargo_toml: str,
+                 root_files: dict | None = None) -> Path:
     """Write assembled source files into BUILD_DIR/<label>/ and return the dir.
 
     rs_files values may be either a Path (file is copied) or a str (content is
     written directly — used for generated files such as combined evasion.rs).
+
+    root_files are placed at the crate root rather than in src/ (used for
+    build.rs and similar crate-level files).
     """
     crate_dir = BUILD_DIR / label
     src_dir   = crate_dir / "src"
@@ -257,6 +273,13 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
             shutil.copy2(src, src_dir / filename)
         else:
             (src_dir / filename).write_text(src)
+
+    if root_files:
+        for filename, src in root_files.items():
+            if isinstance(src, Path):
+                shutil.copy2(src, crate_dir / filename)
+            else:
+                (crate_dir / filename).write_text(src)
 
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
@@ -385,14 +408,28 @@ def assemble_stager(cfg: dict = None) -> bool:
         err("No stager components found in code_snippets/stagers/Rust/")
         return False
 
+    # src/*.rs — everything except build.rs lives under src/
     rs_files = {f.name: f for f in chosen["path"].iterdir()
-                if f.suffix == ".rs"}
+                if f.suffix == ".rs" and f.name != "build.rs"}
     if not rs_files:
         err(f"No .rs files in {chosen['path']}")
         return False
 
-    deps      = chosen["manifest"].get("cargo_deps", {})
-    cargo_toml = _gen_cargo_toml("stager", deps, STAGER_PROFILE)
-    _write_crate("stager", rs_files, cargo_toml)
+    # Crate-root files (build.rs, resource files, etc.)
+    root_files = {}
+    build_rs = chosen["path"] / "build.rs"
+    if build_rs.exists():
+        root_files["build.rs"] = build_rs
+    for extra in chosen["path"].glob("*.rc"):
+        root_files[extra.name] = extra
+
+    deps       = chosen["manifest"].get("cargo_deps", {})
+    build_deps = chosen["manifest"].get("cargo_build_deps", {})
+    cargo_toml = _gen_cargo_toml(
+        "stager", deps, STAGER_PROFILE,
+        build_deps=build_deps,
+        has_build_rs=bool(root_files.get("build.rs")),
+    )
+    _write_crate("stager", rs_files, cargo_toml, root_files=root_files)
     ok("Stager crate assembled")
     return True

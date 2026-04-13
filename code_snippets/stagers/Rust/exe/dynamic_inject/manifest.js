@@ -13,6 +13,9 @@ const manifest = {
   "cargo_deps": {
     "aes": "0.8",
     "cbc": "0.1"
+  },
+  "cargo_build_deps": {
+    "winresource": "0.1"
   }
 }
 export { manifest }
