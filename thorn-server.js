@@ -1713,6 +1713,41 @@ function collect_artifacts(type, config) {
   return results
 }
 
+// ── Build profiles ──────────────────────────────────────────────────────────
+// Profiles map AV product names to tested component configurations.
+// The frontend shows these as simple "Target AV" options; the raw component
+// selectors remain available under an "Advanced" tab.
+
+const PROFILES_PATH = path.join(__dirname, 'builder', 'profiles.json')
+
+function load_profiles() {
+  try {
+    return JSON.parse(fs.readFileSync(PROFILES_PATH, 'utf8')).profiles || []
+  } catch (_) {
+    return []
+  }
+}
+
+// GET /api/build/profiles — list available AV target profiles
+fastify.route({
+  method: ['GET'],
+  url: '/api/build/profiles',
+  handler: async function (req, reply) {
+    if (!req.currentUser) {
+      return reply.code(401).send({ error: 'Unauthorized' })
+    }
+    const profiles = load_profiles()
+    // Return public fields only (no internal config details unless requested)
+    const detail = req.query.detail === 'full'
+    const result = profiles.map(p => {
+      const entry = { id: p.id, name: p.name, description: p.description }
+      if (detail) entry.config = p.config
+      return entry
+    })
+    return reply.send({ profiles: result })
+  }
+})
+
 // POST /api/build — start a build job on the server
 fastify.route({
   method: ['POST'],
@@ -1727,6 +1762,22 @@ fastify.route({
     }
     if (!config || typeof config !== 'object') {
       return reply.code(400).send({ error: 'config must be a JSON object' })
+    }
+
+    // If a profile is specified, merge its component selections as defaults.
+    // Explicit component_* fields in the config override the profile.
+    if (config.profile) {
+      const profiles = load_profiles()
+      const profile = profiles.find(p => p.id === config.profile)
+      if (profile) {
+        for (const [key, val] of Object.entries(profile.config)) {
+          if (!(key in config)) {
+            config[key] = val
+          }
+        }
+      } else {
+        return reply.code(400).send({ error: `Unknown profile: ${config.profile}` })
+      }
     }
 
     // Auto-grant the submitting user access to the imp_id they're building for

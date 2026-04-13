@@ -1,0 +1,44 @@
+{
+  "profiles": [
+    {
+      "id": "sophos",
+      "name": "Sophos",
+      "description": "Tuned for Sophos Intercept X. Ntdll unhooking defeats inline hooks, ETW hardware breakpoints avoid patching detections, module stomping hides the implant PE in a legitimate DLL.",
+      "config": {
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
+        "component_stager": "ppid_spoof",
+        "loader_features": ["module_stomp"]
+      }
+    },
+    {
+      "id": "elastic",
+      "name": "Elastic EDR",
+      "description": "Tuned for Elastic Defend. Uses section-mapped injection into an existing process to avoid remote memory write and PPID spoofing detections. Module stomping and ETW hardware breakpoints for memory scanner resistance.",
+      "config": {
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
+        "component_stager": "dynamic_inject",
+        "loader_features": ["module_stomp"]
+      }
+    },
+    {
+      "id": "defender",
+      "name": "Windows Defender",
+      "description": "Baseline configuration for Microsoft Defender. AMSI/ETW patching and sandbox evasion with direct execution stager.",
+      "config": {
+        "component_evasion": "amsi_etw_patch,anti_sandbox_hammer,self_delete",
+        "component_stager": "direct_exec",
+        "loader_features": []
+      }
+    },
+    {
+      "id": "crowdstrike",
+      "name": "CrowdStrike Falcon",
+      "description": "Aggressive evasion stack for CrowdStrike. Ntdll unhooking, ETW hardware breakpoints, anti-debug, and DLL load blocking. Section-mapped injection into existing processes.",
+      "config": {
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,anti_debug,block_dll_policy,self_delete",
+        "component_stager": "dynamic_inject",
+        "loader_features": ["module_stomp"]
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 
 from .config import HERE, BUILD_DIR
-from .ui import section, ok, err, info, bold, BuildAborted
+from .ui import section, ok, err, info, bold, cyan, grey, BuildAborted
 
 SNIPPETS_ROOT    = HERE.parent / "code_snippets"
 IMPLANTS_SNIPPETS = SNIPPETS_ROOT / "implants_and_stations" / "Rust"
@@ -260,6 +260,49 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str) -> Path:
 
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
+
+# ── Profile loading ──────────────────────────────────────────────────────────
+
+PROFILES_FILE = HERE / "profiles.json"
+
+def _load_profiles() -> list:
+    if not PROFILES_FILE.exists():
+        return []
+    try:
+        return json.loads(PROFILES_FILE.read_text()).get("profiles", [])
+    except Exception:
+        return []
+
+
+def select_profile() -> dict | None:
+    """Show AV target profiles and an Advanced option. Returns a config dict
+    with component selections pre-filled, or None if the user chose Advanced."""
+    profiles = _load_profiles()
+    if not profiles:
+        return None
+
+    print(f"\n  {bold('Target AV:')}")
+    for i, p in enumerate(profiles):
+        print(f"    [{i}]  {p['name']:<22} {grey(p.get('description', '')[:70])}")
+    adv_idx = len(profiles)
+    print(f"    [{adv_idx}]  {cyan('Advanced')}             {grey('Choose individual components')}")
+
+    while True:
+        try:
+            raw = input(f"  Select [0]: ").strip() or "0"
+        except (EOFError, KeyboardInterrupt):
+            print()
+            raise BuildAborted("Aborted.")
+        if raw.isdigit():
+            idx = int(raw)
+            if idx == adv_idx:
+                return None   # caller falls through to manual selection
+            if idx < len(profiles):
+                profile = profiles[idx]
+                ok(f"Profile: {bold(profile['name'])}")
+                return dict(profile.get("config", {}))
+        err("Invalid selection")
+
 
 def select_implant_components() -> dict:
     """Prompt the operator for component choices and return them as config keys.
