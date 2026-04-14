@@ -123,9 +123,18 @@ def show_config(cfg: dict):
         ("ZIP Stager",      cfg.get("zip_stager_name",      "OneDriveSetup.exe"),                    "Stager filename inside ZIP"),
         ("Inject Target",   cfg.get("stager_inject_target", r"C:\Windows\System32\sihost.exe"),      "Process spawned for injection"),
         ("PPID Spoof",      cfg.get("stager_ppid_proc",     "explorer.exe"),                         "Process to spoof as parent"),
-        ("Build Location", cfg.get("build_location", "server"), "Location to build rust"),
+        ("Build Location",  cfg.get("build_location",       "server"),                               "local = cargo on this machine; server = C2 build queue"),
+        (None, None, None),
+        ("Stager",          cfg.get("component_stager",     "(not set)"),                            "Stager variant"),
+        ("Evasion",         cfg.get("component_evasion",    "(not set)"),                            "Comma-separated evasion components"),
+        ("Inject",          cfg.get("component_stager_inject", "(not set)"),                        "Shellcode placement technique"),
+        ("Crypto",          cfg.get("component_stager_crypto",  "(not set)"),                       "Stager payload cipher"),
+        ("LDR Features",    ", ".join(cfg.get("loader_features", [])) or "(none)",                  "ThornLDR feature flags"),
     ]
     for name, val, note in fields:
+        if name is None:
+            print()
+            continue
         note_str = f"  {grey(note)}" if note else ""
         print(f"    {cyan(name + ':'): <22} {val}{note_str}")
 
