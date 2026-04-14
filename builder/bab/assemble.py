@@ -17,6 +17,14 @@ SNIPPETS_ROOT    = HERE.parent / "code_snippets"
 IMPLANTS_SNIPPETS = SNIPPETS_ROOT / "implants_and_stations" / "Rust"
 STAGERS_SNIPPETS  = SNIPPETS_ROOT / "stagers" / "Rust"
 
+# Shared (cross-variant) component pools for stagers. Each entry is a
+# directory containing sub-directories, one per variant, each with a
+# manifest.js and implementation file(s). Stager variants opt into a pool
+# by setting e.g. "uses_crypto": true in their manifest.
+STAGER_SHARED_POOLS = {
+    "crypto": STAGERS_SNIPPETS / "crypto",   # cipher used for THORNPLD blob
+}
+
 # Component types assembled in this order for the implant
 IMPLANT_COMPONENTS = ["config", "crypto", "channel", "sleep", "evasion", "execution", "main"]
 
@@ -78,6 +86,20 @@ def _get_implant_components(component_type: str) -> list:
     # Always put "None" first so it is option [0] regardless of directory sort order
     results.sort(key=lambda c: (0 if c["title"].lower() == "none" else 1, c["title"]))
     return results
+
+def _get_stager_pool_options(pool: str) -> list:
+    """Return all variants of a shared stager pool (e.g. "crypto")."""
+    base = STAGER_SHARED_POOLS.get(pool)
+    if not base or not base.exists():
+        return []
+    results = []
+    for d in sorted(base.iterdir()):
+        if d.is_dir():
+            m = _load_manifest(d)
+            if m:
+                results.append({"title": m.get("title", d.name), "path": d, "manifest": m})
+    return results
+
 
 def _get_stager_options() -> list:
     """Return all stager variants under stagers/Rust/<type>/<name>/."""
@@ -255,7 +277,8 @@ def _generate_combined_evasion(selected: list) -> str:
 # ── Assembly ──────────────────────────────────────────────────────────────────
 
 def _write_crate(label: str, rs_files: dict, cargo_toml: str,
-                 root_files: dict | None = None) -> Path:
+                 root_files: dict | None = None,
+                 extra_files: dict | None = None) -> Path:
     """Write assembled source files into BUILD_DIR/<label>/ and return the dir.
 
     rs_files values may be either a Path (file is copied) or a str (content is
@@ -263,9 +286,24 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str,
 
     root_files are placed at the crate root rather than in src/ (used for
     build.rs and similar crate-level files).
+
+    extra_files maps crate-relative paths (e.g. ".cargo/config.toml") to a
+    source Path or str content — used for nested config files that neither
+    fit under src/ nor sit at the crate root.
     """
     crate_dir = BUILD_DIR / label
-    src_dir   = crate_dir / "src"
+    # Wipe any prior assembled sources so stale .rs files from a previous
+    # stager/implant variant don't leak into the new crate. `target/` is
+    # preserved — compile_cargo handles invalidation of that.
+    src_dir = crate_dir / "src"
+    if src_dir.exists():
+        shutil.rmtree(src_dir, ignore_errors=True)
+    for stale in ("link.x", "build.rs", ".cargo"):
+        p = crate_dir / stale
+        if p.is_file():
+            p.unlink()
+        elif p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
     src_dir.mkdir(parents=True, exist_ok=True)
 
     for filename, src in rs_files.items():
@@ -280,6 +318,15 @@ def _write_crate(label: str, rs_files: dict, cargo_toml: str,
                 shutil.copy2(src, crate_dir / filename)
             else:
                 (crate_dir / filename).write_text(src)
+
+    if extra_files:
+        for rel, src in extra_files.items():
+            dest = crate_dir / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(src, Path):
+                shutil.copy2(src, dest)
+            else:
+                dest.write_text(src)
 
     (crate_dir / "Cargo.toml").write_text(cargo_toml)
     return crate_dir
@@ -415,21 +462,52 @@ def assemble_stager(cfg: dict = None) -> bool:
         err(f"No .rs files in {chosen['path']}")
         return False
 
-    # Crate-root files (build.rs, resource files, etc.)
+    # ── Shared pool components ────────────────────────────────────────────
+    # Stager variants opt in by setting e.g. "uses_crypto": true in their
+    # manifest. Each pool contributes (a) an implementation .rs file placed
+    # under src/ with the canonical name (e.g. crypto.rs) and (b) its own
+    # cargo_deps which are merged into the final Cargo.toml.
+    pool_deps = []
+    if chosen["manifest"].get("uses_crypto"):
+        pool_options = _get_stager_pool_options("crypto")
+        if not pool_options:
+            err("Stager variant requires a crypto component but none are available "
+                "in code_snippets/stagers/Rust/crypto/")
+            return False
+        pool_choice = _pick("Crypto", pool_options, cfg_key="stager_crypto", cfg=cfg)
+        # Pool variant must contain exactly one .rs named crypto.rs
+        crypto_rs = pool_choice["path"] / "crypto.rs"
+        if not crypto_rs.exists():
+            err(f"Crypto variant missing crypto.rs: {pool_choice['path']}")
+            return False
+        rs_files["crypto.rs"] = crypto_rs
+        pool_deps.append(pool_choice["manifest"].get("cargo_deps", {}))
+
+    # Crate-root files (build.rs, resource files, linker scripts, etc.)
     root_files = {}
     build_rs = chosen["path"] / "build.rs"
     if build_rs.exists():
         root_files["build.rs"] = build_rs
     for extra in chosen["path"].glob("*.rc"):
         root_files[extra.name] = extra
+    for extra in chosen["path"].glob("*.x"):     # linker scripts (link.x)
+        root_files[extra.name] = extra
 
-    deps       = chosen["manifest"].get("cargo_deps", {})
+    # Nested config files (.cargo/config.toml) — copied preserving the
+    # relative path under the crate root.
+    extra_files = {}
+    cargo_cfg = chosen["path"] / ".cargo" / "config.toml"
+    if cargo_cfg.exists():
+        extra_files[".cargo/config.toml"] = cargo_cfg
+
+    deps       = _merge_deps([chosen["manifest"].get("cargo_deps", {}), *pool_deps])
     build_deps = chosen["manifest"].get("cargo_build_deps", {})
     cargo_toml = _gen_cargo_toml(
         "stager", deps, STAGER_PROFILE,
         build_deps=build_deps,
         has_build_rs=bool(root_files.get("build.rs")),
     )
-    _write_crate("stager", rs_files, cargo_toml, root_files=root_files)
+    _write_crate("stager", rs_files, cargo_toml,
+                 root_files=root_files, extra_files=extra_files)
     ok("Stager crate assembled")
     return True
