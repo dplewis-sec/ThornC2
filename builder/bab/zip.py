@@ -116,12 +116,5 @@ def embed_in_zip(cfg: dict) -> bool:
     print()
     info(f"  {stager_name: <28} stager  (visible in ZIP)")
     print()
-    section("LNK Command Line")
-    cmd = zip_lnk_cmdline(zip_name, stager_name)
-    print(f"    {grey(cmd)}")
-    print()
-    info("Regenerate the LNK (option [5]) with the above command, then re-run option [6].")
-    info("Stager reads: THORNPLD magic → uint32-LE length → AES-256-CBC ciphertext")
-    print()
     ok(f"Delivery package ready:  {rel}")
     return True

@@ -32,17 +32,19 @@ pub unsafe fn djb2_ptr(mut p: *const u8) -> u32 {
 // ── Compile-time API hashes ───────────────────────────────────────────────────
 pub const HASH_VIRTUAL_ALLOC:    u32 = djb2(b"VirtualAlloc");
 pub const HASH_VIRTUAL_PROTECT:  u32 = djb2(b"VirtualProtect");
-pub const HASH_LOAD_LIBRARY_A:   u32 = djb2(b"LoadLibraryA");
-pub const HASH_GET_PROC_ADDRESS: u32 = djb2(b"GetProcAddress");
-pub const HASH_EXIT_THREAD:      u32 = djb2(b"ExitThread");
-pub const HASH_TLS_ALLOC:        u32 = djb2(b"TlsAlloc");
-pub const HASH_TLS_SET_VALUE:    u32 = djb2(b"TlsSetValue");
+pub const HASH_LOAD_LIBRARY_A:    u32 = djb2(b"LoadLibraryA");
+pub const HASH_LOAD_LIBRARY_EX_A: u32 = djb2(b"LoadLibraryExA");
+pub const HASH_GET_PROC_ADDRESS:  u32 = djb2(b"GetProcAddress");
+pub const HASH_EXIT_THREAD:       u32 = djb2(b"ExitThread");
+pub const HASH_TLS_ALLOC:         u32 = djb2(b"TlsAlloc");
+pub const HASH_TLS_SET_VALUE:     u32 = djb2(b"TlsSetValue");
 
 // ── Function pointer types ────────────────────────────────────────────────────
-pub type FnVirtualAlloc   = unsafe extern "system" fn(*mut u8, usize, u32, u32) -> *mut u8;
-pub type FnVirtualProtect = unsafe extern "system" fn(*mut u8, usize, u32, *mut u32) -> i32;
-pub type FnLoadLibraryA   = unsafe extern "system" fn(*const u8) -> *mut u8;
-pub type FnGetProcAddress = unsafe extern "system" fn(*mut u8, *const u8) -> *mut u8;
+pub type FnVirtualAlloc    = unsafe extern "system" fn(*mut u8, usize, u32, u32) -> *mut u8;
+pub type FnVirtualProtect  = unsafe extern "system" fn(*mut u8, usize, u32, *mut u32) -> i32;
+pub type FnLoadLibraryA    = unsafe extern "system" fn(*const u8) -> *mut u8;
+pub type FnLoadLibraryExA  = unsafe extern "system" fn(*const u8, *mut u8, u32) -> *mut u8;
+pub type FnGetProcAddress  = unsafe extern "system" fn(*mut u8, *const u8) -> *mut u8;
 pub type FnExitThread     = unsafe extern "system" fn(u32) -> !;
 pub type FnTlsAlloc       = unsafe extern "system" fn() -> u32;
 pub type FnTlsSetValue    = unsafe extern "system" fn(u32, *mut u8) -> i32;

@@ -23,6 +23,7 @@ STAGERS_SNIPPETS  = SNIPPETS_ROOT / "stagers" / "Rust"
 # by setting e.g. "uses_crypto": true in their manifest.
 STAGER_SHARED_POOLS = {
     "crypto": STAGERS_SNIPPETS / "crypto",   # cipher used for THORNPLD blob
+    "inject": STAGERS_SNIPPETS / "inject",   # remote shellcode placement technique
 }
 
 # Component types assembled in this order for the implant
@@ -481,6 +482,20 @@ def assemble_stager(cfg: dict = None) -> bool:
             err(f"Crypto variant missing crypto.rs: {pool_choice['path']}")
             return False
         rs_files["crypto.rs"] = crypto_rs
+        pool_deps.append(pool_choice["manifest"].get("cargo_deps", {}))
+
+    if chosen["manifest"].get("uses_inject"):
+        pool_options = _get_stager_pool_options("inject")
+        if not pool_options:
+            err("Stager variant requires an inject component but none are available "
+                "in code_snippets/stagers/Rust/inject/")
+            return False
+        pool_choice = _pick("Inject", pool_options, cfg_key="stager_inject", cfg=cfg)
+        inject_rs = pool_choice["path"] / "inject.rs"
+        if not inject_rs.exists():
+            err(f"Inject variant missing inject.rs: {pool_choice['path']}")
+            return False
+        rs_files["inject.rs"] = inject_rs
         pool_deps.append(pool_choice["manifest"].get("cargo_deps", {}))
 
     # Crate-root files (build.rs, resource files, linker scripts, etc.)

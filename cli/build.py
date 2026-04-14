@@ -19,6 +19,7 @@ try:
         DEFAULT_CONFIG as _BUILD_DEFAULTS,
     )
     from bab.build    import build_all, build_stager, build_implant, encrypt_shellcode_file
+    from bab.zip      import embed_in_zip as _local_embed_in_zip
     from bab.loader   import rebuild_stub as _rebuild_thornldr_stub  # no circular dep via cargo.py
     from bab.jscript  import do_stager as jscript_stager
     from bab.lnk      import do_lnk
@@ -68,7 +69,7 @@ class BuildMixin:
     # ── build ─────────────────────────────────────────────────────────────────
 
     def do_build(self, arg):
-        """build [show|config|implant|stager|jscript|lnk|zip|station|thornldr|encrypt|deliver]  —  Payload builder"""
+        """build [show|config|local|implant|stager|jscript|lnk|zip|station|thornldr|encrypt|deliver]  —  Payload builder"""
         parts = arg.strip().split()
         sub   = parts[0].lower() if parts else ""
 
@@ -76,6 +77,7 @@ class BuildMixin:
         dispatch = {
             "show":     self._do_build_status,
             "config":   self._do_build_config,
+            "local":    lambda: self._do_build_local(parts[1] if len(parts) > 1 else ""),
             "implant":  lambda: self._do_build_implant_cmd(parts[1].lower() if len(parts) > 1 else ""),
             "stager":   lambda: self._do_build_stager_cmd(parts[1].lower() if len(parts) > 1 else ""),
             "jscript":  self._do_build_jscript,
@@ -94,8 +96,6 @@ class BuildMixin:
     def _do_build_status(self):
         cfg  = self._build_cfg()
         show_build_cfg(cfg)
-        subs = "show · config · implant · stager · jscript · lnk · zip · station · thornldr · encrypt · deliver"
-        print(f"  {bold('Subcommands:')}  {grey(subs)}\n")
 
     def _do_build_config(self):
         cfg       = self._build_cfg()
@@ -105,7 +105,7 @@ class BuildMixin:
         edit_build_cfg(cfg)
 
     def _submit_build(self, build_type: str):
-        """Prompt for component selections, then submit the job to the C2 server."""
+        """Prompt for component selections, then run or submit the build."""
         cfg = self._build_cfg()
 
         # Show AV target profiles first; Advanced falls through to manual selection
@@ -119,6 +119,10 @@ class BuildMixin:
             if build_type in ("all", "zip", "stager"):
                 cfg.update(select_stager_component())
 
+        if cfg.get("build_location", "server") == "local":
+            self._run_local_build(build_type, cfg)
+            return
+
         s, url = self._session()
         if not s: return
         resp = check(s.post(f"{url}/api/build", json={"type": build_type, "config": cfg}))
@@ -131,6 +135,64 @@ class BuildMixin:
         self._build_monitor.add_job(job_id, build_type)
         ok(f"Build queued on server  {cyan(job_id)}")
         info("You'll be notified when the build completes and artifacts are downloaded.")
+
+    def _run_local_build(self, build_type: str, cfg: dict):
+        """Run a cargo build in-process on this machine. Mirrors server_build.py."""
+        if not self._build_guard(require_cargo=True): return
+        info(f"Building {cyan(build_type)} locally …")
+        # Rebuild ThornLDR stub (mirrors server_build.py behavior).
+        loader_features = cfg.get("loader_features") or None
+        if build_type in ("all", "implant", "zip"):
+            try:
+                _rebuild_thornldr_stub(features=loader_features)
+            except Exception as e:
+                err(f"ThornLDR stub rebuild failed: {e}")
+                return
+        try:
+            if build_type == "all":
+                success = build_all(cfg)
+            elif build_type == "stager":
+                success = build_stager(cfg)
+            elif build_type == "implant":
+                success = build_implant(cfg)
+            elif build_type == "zip":
+                success = build_all(cfg) and _local_embed_in_zip(cfg)
+            else:
+                err(f"Unknown build type: {build_type}")
+                return
+        except Exception as e:
+            err(f"Local build raised: {e}")
+            return
+        if success:
+            ok(f"Local {build_type} build complete.")
+        else:
+            err(f"Local {build_type} build failed.")
+
+    def _do_build_local(self, arg: str):
+        """Toggle/show build location (local vs server)."""
+        cfg  = self._build_cfg()
+        curr = cfg.get("build_location", "server")
+        arg  = (arg or "").strip().lower()
+        if arg in ("", "status", "show"):
+            info(f"Build location: {cyan(curr)}")
+            info(grey("  build local on     — compile on this machine (requires cargo)"))
+            info(grey("  build local off    — submit jobs to the C2 server"))
+            return
+        if arg in ("on", "local", "true", "1"):
+            new = "local"
+        elif arg in ("off", "server", "false", "0"):
+            new = "server"
+        elif arg == "toggle":
+            new = "server" if curr == "local" else "local"
+        else:
+            err(f"Unknown: build local {arg}")
+            info("Usage: build local [on|off|status|toggle]")
+            return
+        cfg["build_location"] = new
+        save_build_cfg(cfg)
+        ok(f"Build location → {cyan(new)}")
+        if new == "local":
+            self._build_guard(require_cargo=True)
 
     def _do_build_all(self):
         self._submit_build("all")
@@ -226,7 +288,9 @@ class BuildMixin:
         encrypt_shellcode_file(input_path, output_path, self._build_cfg())
 
     def complete_build(self, text, line, begidx, endidx):
-        subs = ["show", "config", "implant ", "stager ", "jscript", "lnk", "zip", "station", "thornldr", "encrypt", "deliver"]
+        subs = ["show", "config", "local ", "implant ", "stager ", "jscript", "lnk", "zip", "station", "thornldr", "encrypt", "deliver"]
+        if "local " in line:
+            return [o for o in ("on", "off", "status", "toggle") if o.startswith(text)]
         if "encrypt" in line:
             return self._path_complete(text, line, begidx)
         gens = list_generators()

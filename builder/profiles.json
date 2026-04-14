@@ -3,20 +3,24 @@
     {
       "id": "sophos",
       "name": "Sophos",
-      "description": "Tuned for Sophos Intercept X. Ntdll unhooking defeats inline hooks, ETW hardware breakpoints avoid patching detections, module stomping hides the implant PE in a legitimate DLL.",
+      "description": "Tuned for Sophos Intercept X. thornldr_stager with module stomping defeats static and memory-scanner detections. Ntdll unhooking defeats inline hooks, ETW hardware breakpoints avoid patching detections, module stomping hides the implant PE in a legitimate DLL.",
       "config": {
         "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
-        "component_stager": "ppid_spoof",
+        "component_stager": "thornldr_stager",
+        "component_stager_inject": "module_stomp",
+        "component_stager_crypto": "aes_256_cbc",
         "loader_features": ["module_stomp"]
       }
     },
     {
       "id": "elastic",
       "name": "Elastic EDR",
-      "description": "Tuned for Elastic Defend. Uses section-mapped injection into an existing process to avoid remote memory write and PPID spoofing detections. Module stomping and ETW hardware breakpoints for memory scanner resistance.",
+      "description": "Tuned for Elastic Defend. thornldr_stager defeats the static ProtectionML classifier. spawn_stomp spawns RuntimeBroker.exe as a child and stomps xpsservices.dll .text — child-process write avoids the non-child behavioral rule, MEM_IMAGE backing defeats the memory scanner.",
       "config": {
         "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
-        "component_stager": "dynamic_inject",
+        "component_stager": "thornldr_stager",
+        "component_stager_inject": "spawn_stomp",
+        "component_stager_crypto": "aes_256_cbc",
         "loader_features": ["module_stomp"]
       }
     },

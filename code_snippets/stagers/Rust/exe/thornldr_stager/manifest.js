@@ -11,6 +11,7 @@ const manifest = {
   "references": [],
   "parameters": [],
   "uses_crypto": true,
+  "uses_inject": true,
   "cargo_deps": {},
   "cargo_build_deps": {
     "winresource": "0.1"
