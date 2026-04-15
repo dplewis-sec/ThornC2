@@ -56,15 +56,8 @@ class BuildMixin:
         return True
 
     def _build_cfg(self):
-        """Load build config, seeding station URL from active Thorn connection."""
-        cfg       = load_build_cfg()
-        thorn_cfg = load_config()
-        if thorn_cfg:
-            default_station = _BUILD_DEFAULTS.get("station", "http://127.0.0.1")
-            if cfg.get("station") in ("", default_station):
-                cfg["station"] = thorn_cfg["url"].rstrip("/")
-                cfg["url"]     = cfg["station"]
-        return cfg
+        """Load build config from disk (or defaults if not yet configured)."""
+        return load_build_cfg()
 
     # ── build ─────────────────────────────────────────────────────────────────
 
