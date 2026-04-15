@@ -27,4 +27,6 @@ __pycache__/
 
 # sqlite db (runtime state, not source)
 nest.db
-Caddyfile
+
+# per-operator build config (personal keys, URLs, filenames — copy from build_config.example.json)
+builder/build_config.json
