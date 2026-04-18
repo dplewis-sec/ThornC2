@@ -5,7 +5,7 @@
       "name": "Sophos",
       "description": "Tuned for Sophos Intercept X. thornldr_stager with section-mapped injection defeats static and memory-scanner detections. Ntdll unhooking defeats inline hooks, ETW patched after unhook.",
       "config": {
-        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_patch,self_delete",
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
         "component_execution": "os_shell",
         "component_stager": "thornldr_stager",
         "component_stager_inject": "section_map",
@@ -18,7 +18,7 @@
       "name": "Elastic EDR",
       "description": "Tuned for Elastic Defend. thornldr_stager defeats the static ProtectionML classifier. spawn_stomp spawns RuntimeBroker.exe as a child and stomps xpsservices.dll .text — child-process write avoids the non-child behavioral rule, MEM_IMAGE backing defeats the memory scanner.",
       "config": {
-        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_patch,self_delete",
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
         "component_execution": "os_shell",
         "component_stager": "thornldr_stager",
         "component_stager_inject": "spawn_stomp",
