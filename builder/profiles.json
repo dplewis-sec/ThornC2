@@ -3,7 +3,7 @@
     {
       "id": "sophos",
       "name": "Sophos",
-      "description": "Tuned for Sophos Intercept X. thornldr_stager with section-mapped injection defeats static and memory-scanner detections. Ntdll unhooking defeats inline hooks, ETW patched after unhook.",
+      "description": "Tuned for Sophos Intercept X. thornldr_stager with section-mapped injection defeats static and memory-scanner detections. Ntdll unhooking defeats inline hooks, ETW hardware breakpoints avoid patching detections.",
       "config": {
         "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
         "component_execution": "os_shell",
