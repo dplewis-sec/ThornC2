@@ -9,6 +9,7 @@ class HelpMixin:
     _RAT_CMDS = ("Active Rat", [
         ("shell [relay_host:port]",         "Reverse shell via station TCP relay"),
         ('command "<cmd>" [-w] [-t <s>]',  "Dispatch a single command"),
+        ("mode <ps|cmd>",                  "Set rat execution mode (powershell_clr or os_shell)"),
         ("run <#|id> [key=value ...]",     "Dispatch any module by # or ID"),
         ("sysinfo",                        "Dump process/user/OS info from rat"),
         ("sleep <ms>",                     "Update beacon sleep interval"),
@@ -20,7 +21,7 @@ class HelpMixin:
         ("die",                            "Kill the implant"),
         ("tasks",                          "Task history"),
         ("output <task_id>",               "Show full task output"),
-        (None, "Post-Exploitation (in-memory PS)"),
+        (None, "Post-Exploitation (in-memory PS — requires mode ps)"),
         ("mimikatz",                       "Invoke-Mimikatz -DumpCreds in-memory"),
         ("kerberoast [-d domain] [-u user]","Invoke-Kerberoast (Hashcat format)"),
         ("lsass_dump [local_path]",        "Out-MiniDump lsass → auto-download .dmp"),

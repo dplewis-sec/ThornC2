@@ -3,10 +3,10 @@
     {
       "id": "sophos",
       "name": "Sophos",
-      "description": "Tuned for Sophos Intercept X. thornldr_stager with section-mapped injection defeats static and memory-scanner detections. Ntdll unhooking defeats inline hooks, ETW hardware breakpoints avoid patching detections.",
+      "description": "Tuned for Sophos Intercept X. thornldr_stager with section-mapped injection. Ntdll unhooking, ETW hardware breakpoints avoid patching detections. AMSI defeated via hardware breakpoint (DR1) — no memory patching, invisible to AmsiRegistrationProtection. PowerShell CLR execution.",
       "config": {
-        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,self_delete",
-        "component_execution": "os_shell",
+        "component_evasion": "anti_sandbox_hammer,ntdll_unhook,etw_hwbp,amsi_hwbp,self_delete",
+        "component_execution": "powershell_clr",
         "component_stager": "thornldr_stager",
         "component_stager_inject": "section_map",
         "component_stager_crypto": "aes_256_cbc",
