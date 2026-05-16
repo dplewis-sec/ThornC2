@@ -17,6 +17,7 @@ const manifest = {
         "Win32_Foundation",
         "Win32_Networking_WinHttp",
         "Win32_Security",
+        "Win32_System_Diagnostics_ToolHelp",
         "Win32_System_LibraryLoader",
         "Win32_System_Memory",
         "Win32_System_Threading"

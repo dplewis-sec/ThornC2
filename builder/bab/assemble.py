@@ -119,6 +119,12 @@ def _get_stager_options() -> list:
 
 # ── Interactive selection ─────────────────────────────────────────────────────
 
+def _is_interactive() -> bool:
+    """Return True if stdin is a real TTY (interactive build)."""
+    import sys
+    return sys.stdin.isatty()
+
+
 def _pick(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> dict | None:
     if not options:
         return None
@@ -132,6 +138,10 @@ def _pick(label: str, options: list, cfg_key: str = "", cfg: dict = None) -> dic
                 return match
     if len(options) == 1:
         info(f"{label:<16} {options[0]['title']}")
+        return options[0]
+    # Non-interactive build (server subprocess, no TTY) — auto-select first option
+    if not _is_interactive():
+        info(f"{label:<16} {options[0]['title']}  {bold('(auto)')}")
         return options[0]
     print(f"\n  {bold(label)}:")
     for i, o in enumerate(options):
@@ -168,6 +178,10 @@ def _pick_multi(label: str, options: list, cfg_key: str = "", cfg: dict = None) 
                 return matches
     if len(options) == 1:
         info(f"{label:<16} {options[0]['title']}")
+        return [options[0]]
+    # Non-interactive build — auto-select first option
+    if not _is_interactive():
+        info(f"{label:<16} {options[0]['title']}  {bold('(auto)')}")
         return [options[0]]
     print(f"\n  {bold(label)} (comma-separated, e.g. 0,2):")
     for i, o in enumerate(options):
@@ -435,12 +449,13 @@ def assemble_implant(cfg: dict = None) -> bool:
             rs_files["evasion.rs"] = _generate_combined_evasion(ev_list)
         elif ct in chosen:
             c  = chosen[ct]
-            rs = next((f for f in c["path"].iterdir()
-                       if f.suffix == ".rs" and f.name not in ("manifest.js",)), None)
-            if not rs:
+            rs_list = [f for f in c["path"].iterdir()
+                       if f.suffix == ".rs" and f.name not in ("manifest.js",)]
+            if not rs_list:
                 err(f"No .rs file in {c['path']}")
                 return False
-            rs_files[rs.name] = rs
+            for rs in rs_list:
+                rs_files[rs.name] = rs
             all_deps.append(c["manifest"].get("cargo_deps", {}))
 
     cargo_toml = _gen_cargo_toml("implant", _merge_deps(all_deps), IMPLANT_PROFILE)

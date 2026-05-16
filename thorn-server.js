@@ -626,8 +626,8 @@ fastify.route({
   handler: async function (req, reply) {
     const rat_id = req.params.rat_id
     if (!canAccessRat(req.currentUser, rat_id)) { reply.code(403).send('Forbidden'); return }
-    let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats INNER JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(rat_id)
-    reply.type('text/plaintext').send(JSON.stringify(rat_info))
+    let rat_info = await db.prepare(`SELECT rats.domain, rats.first_seen, rats.host, rats.user, implants.task_type, implants.notes FROM rats LEFT JOIN implants ON implants.id = rats.imp_id WHERE rats.id = ?`).get(rat_id)
+    reply.type('application/json').send(JSON.stringify(rat_info || {}))
   }
 })
 
@@ -813,6 +813,36 @@ fastify.route({
     }
     else {
       reply.type('text/plain').send('')
+    }
+  }
+})
+
+//API route to stop a long-running task (SOCKS5 proxy, etc.)
+fastify.route({
+  method: ['POST'],
+  url: '/api/tasks/:task_id/stop',
+  schema: {
+    security: [{ cookieAuth: [] }],
+    description: 'Signal a long-running task handler to stop',
+    tags: ['Task'],
+    summary: 'Stop a long-running task',
+    response: { 200: { description: 'Successful response', type: 'string' } }
+  },
+  handler: async function (req, reply) {
+    const task_id = req.params.task_id
+    const handler = active_implant_handlers[task_id]
+    if (handler && typeof handler.stop === 'function') {
+      handler.stop()
+      reply.type('text/plain').send('stopped')
+    } else {
+      const row = db.prepare(`SELECT retrieved_at, completed_at FROM tasks WHERE id = $task_id`).get({ task_id })
+      if (row && !row.retrieved_at && !row.completed_at) {
+        db.prepare(`UPDATE tasks SET completed_at = $now, output = 'cancelled' WHERE id = $task_id`)
+          .run({ task_id, now: Date.now() })
+        reply.type('text/plain').send('cancelled')
+      } else {
+        reply.code(404).type('text/plain').send('no active handler')
+      }
     }
   }
 })
