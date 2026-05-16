@@ -38,6 +38,7 @@ from cli.build import BuildMixin
 from cli.users import UsersMixin
 from cli.log   import LogMixin
 from cli.help  import HelpMixin
+from cli.post  import PostMixin
 from builder.bab.ui import BuildAborted
 
 # ── Banner ────────────────────────────────────────────────────────────────────
@@ -365,7 +366,7 @@ def _rl_wrap(s: str) -> str:
 
 # ── Console ───────────────────────────────────────────────────────────────────
 
-class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, cmd.Cmd):
+class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, PostMixin, cmd.Cmd):
 
     def __init__(self):
         super().__init__()

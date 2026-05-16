@@ -138,3 +138,9 @@ pub fn get_task(station: &str, rat_id: &str) -> Option<String> {
 pub fn task_io(station: &str, payload: &str) {
     let _ = http("POST", station, Some(payload.as_bytes()), Some("text/plain"));
 }
+
+/// Send encrypted payload and return the station's encrypted response.
+pub fn task_io_exchange(station: &str, payload: &str) -> Option<String> {
+    let resp = http("POST", station, Some(payload.as_bytes()), Some("text/plain"))?;
+    if resp.is_empty() { None } else { Some(resp) }
+}

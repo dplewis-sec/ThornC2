@@ -149,7 +149,7 @@ def patch_stager(cfg: dict) -> bool:
     stager_name = cfg.get("stager_filename", "").strip()
     if stager_name and stager_name != "stager_release.exe":
         dest = src.parent / stager_name
-        shutil.copy2(src, dest)
+        shutil.move(str(src), str(dest))
         ok(f"backdoors/stagers/{stager_name}  ({dest.stat().st_size // 1024} KB)")
     else:
         ok(f"backdoors/stagers/stager_release.exe  ({src.stat().st_size // 1024} KB)")
@@ -223,7 +223,7 @@ def build_implant(cfg: dict) -> bool:
                 if impl_name:
                     src  = IMPLANT_OUT / "beacon.bin"
                     dest = IMPLANT_OUT / (impl_name + ".bin")
-                    shutil.copy2(src, dest)
+                    shutil.move(str(src), str(dest))
                     ok(f"backdoors/implant/{dest.name}  ({dest.stat().st_size // 1024} KB)")
                 else:
                     blob = IMPLANT_OUT / "beacon.bin"

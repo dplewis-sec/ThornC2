@@ -3,6 +3,7 @@ mod config;
 mod crypto;
 mod evasion;
 mod exec;
+mod inject;
 mod sleep;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};

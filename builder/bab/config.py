@@ -1,10 +1,15 @@
 # bab/config.py — paths, default config, persistence, validators, display/edit
 
 import json
+import os
 import tempfile
 from pathlib import Path
 
 from .ui import section, ok, err, info, prompt, cyan, grey
+
+
+def _random_hex(n: int) -> str:
+    return os.urandom(n).hex()[:n]
 
 # ── Paths ─────────────────────────────────────────────────────────────────────────
 HERE        = Path(__file__).parent.parent.resolve()
@@ -14,13 +19,12 @@ BUILD_DIR   = Path(tempfile.gettempdir()) / "rizzbuild"
 IMPLANT_OUT = ROOT / "backdoors" / "implant"
 
 DEFAULT_CONFIG = {
-    # Implant crypto
-    "key":             "changeme32byteskeypadding_here!",
-    "iv":              "changeme16byteiv",
+    # Implant crypto — auto-generated on first run
+    "key":             "",
+    "iv":              "",
     "imp_id":          "TargetOp2025",
-    # Station — all URLs derive from this base
+    # Station — all URLs derive from this base; implant beacons here
     "station":         "http://127.0.0.1",
-    "url":             "http://127.0.0.1",
     # stager_url is derived: station + "/backdoors/stagers/" + stager_filename
     "stager_url":      "http://127.0.0.1/backdoors/stagers/OneDriveSetup.exe",
     # C2 server — what the station calls back to (ThornC2). Separate from station URL.
@@ -60,10 +64,18 @@ DEFAULT_CONFIG = {
 def load_config() -> dict:
     if CONFIG_FILE.exists():
         try:
-            return json.loads(CONFIG_FILE.read_text())
+            cfg = json.loads(CONFIG_FILE.read_text())
+            # Back-compat: keep url in sync with station
+            if "url" not in cfg:
+                cfg["url"] = cfg.get("station", "http://127.0.0.1")
+            return cfg
         except Exception:
             pass
-    return dict(DEFAULT_CONFIG)
+    cfg = dict(DEFAULT_CONFIG)
+    cfg["key"] = _random_hex(32)
+    cfg["iv"]  = _random_hex(16)
+    cfg["url"] = cfg["station"]
+    return cfg
 
 def save_config(cfg: dict):
     CONFIG_FILE.write_text(json.dumps(cfg, indent=2))
@@ -107,17 +119,17 @@ def _station_base(cfg: dict) -> str:
 def show_config(cfg: dict):
     section("Current Configuration")
     station = _station_base(cfg)
+    stager_url = station + "/backdoors/stagers/" + cfg.get("stager_filename", "OneDriveSetup.exe")
     fields = [
-        ("Station",      station,                        "Base Station URL for all payloads"),
+        ("Station",      station,                        "Implant beacons here (Station)"),
         ("Key",          cfg["key"],                     f"{len(cfg['key'])} / 32 bytes"),
         ("IV",           cfg["iv"],                      f"{len(cfg['iv'])} / 16 bytes"),
         ("Implant ID",   cfg["imp_id"],                  "Unique Implant name per engagement"),
-        ("Implant URL",  cfg["url"],                     "Implant beacons here (Station)"),
-        ("C2 URL",       cfg.get("c2_url", cfg["url"]), "Station calls back here (ThornC2)"),
+        ("C2 URL",       cfg.get("c2_url", station),     "Station calls back here (ThornC2)"),
         ("Relay Port",   str(cfg.get("relay_port", 4444)), "TCP relay for reverse shells"),
         ("Cover Redirect", cfg.get("cover_redirect", "https://www.microsoft.com"), "Non-beacon traffic redirect"),
         ("Stager File",  cfg.get("stager_filename", "OneDriveSetup.exe"), "Stager filename output"),
-        ("Stager URL",   cfg.get("stager_url", ""),      "Derived: station/backdoors/stagers/<filename>"),
+        ("Stager URL",   stager_url,                     "Derived from station + stager filename"),
         ("Implant File", cfg.get("implant_filename", "ActivityReport"), "Implant filename output"),
         ("ZIP Filename",    cfg.get("zip_filename",         "Invoice.zip"),                          "ZIP filename output"),
         ("ZIP Stager",      cfg.get("zip_stager_name",      "OneDriveSetup.exe"),                    "Stager filename inside ZIP"),
@@ -138,12 +150,21 @@ def edit_config(cfg: dict) -> dict:
     cfg["station"] = new_station
     cfg["url"]     = new_station
 
-    cfg["key"]    = prompt("AES Key    (max 32 bytes)", cfg["key"],    validate_key)
-    cfg["iv"]     = prompt("AES IV     (max 16 bytes)", cfg["iv"],     validate_iv)
+    if not cfg.get("key") or not cfg.get("iv"):
+        cfg["key"] = _random_hex(32)
+        cfg["iv"]  = _random_hex(16)
+        info(f"Generated Key: {cfg['key']}")
+        info(f"Generated IV:  {cfg['iv']}")
+    regen = prompt("Regenerate Key/IV?  (y/N)", "N")
+    if regen.strip().lower() in ("y", "yes"):
+        cfg["key"] = _random_hex(32)
+        cfg["iv"]  = _random_hex(16)
+        info(f"New Key: {cfg['key']}")
+        info(f"New IV:  {cfg['iv']}")
+
     cfg["imp_id"] = prompt("Implant ID              ", cfg["imp_id"], validate_imp_id)
 
     print(grey("\n  Override individual URLs (or press Enter to keep):"))
-    cfg["url"]        = prompt("Implant URL  (→ station) ", cfg["url"],                     validate_url)
     cfg["c2_url"]     = prompt("C2 URL       (→ ThornC2) ", cfg.get("c2_url", cfg["url"]), validate_url)
     relay_str = prompt("Relay port   (TCP shells) ", str(cfg.get("relay_port", 4444)), lambda v: True if v.isdigit() else "Port must be a number")
     cfg["relay_port"] = int(relay_str)
