@@ -255,4 +255,4 @@ Template variables use `{{VAR}}` syntax for build-time substitution.
 - **module_stomp inject technique**: only works with `spawn_stomp` stager (child process). For existing process injection, use `section_map`.
 - **`mod inject;` placement**: must be declared in `main.rs` (crate root), not in `exec.rs`, because assembler copies all `.rs` files flat into `src/`.
 - **`Win32_Security` cargo feature**: required for `CreateThread` and `CreateRemoteThread` in windows 0.58.
-- **rustclr**: creates a new runspace per `execute()` call. Very large scripts (Invoke-Mimikatz ~2.2MB) may hang or crash. Under investigation.
+- **rustclr runspace**: one `PowerShell` (CLR + persistent runspace) is cached in a thread-local and reused across `ps_exec` calls; the runspace is created/opened once in `PowerShell::new` and closed on drop. Scripts above ~1.5 MB return a clear error instead of risking a runspace hang.

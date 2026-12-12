@@ -1,13 +1,24 @@
 use alloc::{format, string::String, vec};
 use obfstr::obfstr as s;
 
-use crate::error::Result;
-use crate::com::_Assembly;
+use crate::error::{ClrError, Result};
+use crate::com::{_Assembly, _Type};
 use crate::string::ComString;
 use crate::{Invocation, RustClrEnv};
 use crate::variant::{Variant, create_safe_args};
+use windows_sys::Win32::System::Variant::VARIANT;
+
+/// Maximum accepted script size for a single execute() call. Scripts above
+/// this bound return an error instead of risking a hang inside the hosted
+/// CLR runspace (observed with very large scripts such as Invoke-Mimikatz
+/// ~2.2 MB, which spin the runspace long enough to look like a deadlock).
+const MAX_SCRIPT_BYTES: usize = 1_500_000;
 
 /// Provides a persistent interface for executing PowerShell commands.
+///
+/// One Runspace is created and opened in [`PowerShell::new`] and reused for
+/// every [`PowerShell::execute`] call. Pipelines are single-use, so a fresh
+/// pipeline is created per invocation. The runspace is closed on drop.
 ///
 /// # Example
 ///
@@ -25,10 +36,16 @@ pub struct PowerShell {
 
     /// Optional hook called immediately before Pipeline.Invoke().
     pre_invoke: Option<fn()>,
+
+    /// Persistent runspace created in new() and reused across execute() calls.
+    runspace: VARIANT,
+
+    /// Resolved `System.Management.Automation.Runspaces.Runspace` type.
+    runspace_type: _Type,
 }
 
 impl PowerShell {
-    /// Creates a new `PowerShell`.
+    /// Creates a new `PowerShell` with a persistent runspace.
     pub fn new() -> Result<Self> {
         // Initialize .NET runtime (v4.0).
         let clr = RustClrEnv::new(None)?;
@@ -48,8 +65,32 @@ impl PowerShell {
         let automation =
             _Assembly::from_raw(unsafe { result.Anonymous.Anonymous.Anonymous.byref })?;
 
-        let ps = Self { automation, clr, pre_invoke: None };
-        Ok(ps)
+        // Create and open one persistent runspace.
+        let runspace_factory = automation.resolve_type(
+            s!("System.Management.Automation.Runspaces.RunspaceFactory"),
+        )?;
+        let create_runspace = runspace_factory.method_signature(s!(
+            "System.Management.Automation.Runspaces.Runspace CreateRunspace()"
+        ))?;
+        let runspace = create_runspace.invoke(None, None)?;
+
+        let runspace_type = automation.resolve_type(
+            s!("System.Management.Automation.Runspaces.Runspace"),
+        )?;
+        runspace_type.invoke(
+            s!("Open"),
+            Some(runspace),
+            None,
+            Invocation::Instance,
+        )?;
+
+        Ok(Self {
+            automation,
+            clr,
+            pre_invoke: None,
+            runspace,
+            runspace_type,
+        })
     }
 
     /// Register a hook that runs immediately before Pipeline.Invoke().
@@ -58,29 +99,19 @@ impl PowerShell {
     }
 
     /// Executes a PowerShell command and returns its output as a string.
+    ///
+    /// Reuses the persistent runspace; creates a fresh pipeline per call.
+    /// Returns a clear error if the script exceeds [`MAX_SCRIPT_BYTES`].
     pub fn execute(&self, command: &str) -> Result<String> {
-        let runspace_factory = self.automation.resolve_type(
-            s!("System.Management.Automation.Runspaces.RunspaceFactory")
-        )?;
-        let create_runspace = runspace_factory.method_signature(s!(
-            "System.Management.Automation.Runspaces.Runspace CreateRunspace()"
-        ))?;
-        let runspace = create_runspace.invoke(None, None)?;
+        if command.len() > MAX_SCRIPT_BYTES {
+            return Err(ClrError::Msg("script too large for single runspace invoke"));
+        }
 
-        let assembly_runspace = self.automation.resolve_type(
-            s!("System.Management.Automation.Runspaces.Runspace"),
-        )?;
-        assembly_runspace.invoke(
-            s!("Open"),
-            Some(runspace),
-            None,
-            Invocation::Instance,
-        )?;
-
-        let create_pipeline = assembly_runspace.method_signature(s!(
+        // Create a fresh pipeline against the persistent runspace.
+        let create_pipeline = self.runspace_type.method_signature(s!(
             "System.Management.Automation.Runspaces.Pipeline CreatePipeline()"
         ))?;
-        let pipe = create_pipeline.invoke(Some(runspace), None)?;
+        let pipe = create_pipeline.invoke(Some(self.runspace), None)?;
 
         let pipeline = self.automation.resolve_type(
             s!("System.Management.Automation.Runspaces.Pipeline"),
@@ -140,14 +171,6 @@ impl PowerShell {
             s!("SetOut"), None, Some(vec![original_out]), Invocation::Static,
         )?;
 
-        // Close runspace.
-        assembly_runspace.invoke(
-            s!("Close"),
-            Some(runspace),
-            None,
-            Invocation::Instance,
-        )?;
-
         if let Some(e) = invoke_err {
             return Err(e);
         }
@@ -160,6 +183,18 @@ impl PowerShell {
                 .bstrVal
                 .to_string()
         })
+    }
+}
+
+impl Drop for PowerShell {
+    fn drop(&mut self) {
+        // Close the persistent runspace. Best-effort — ignore errors.
+        let _ = self.runspace_type.invoke(
+            s!("Close"),
+            Some(self.runspace),
+            None,
+            Invocation::Instance,
+        );
     }
 }
 
