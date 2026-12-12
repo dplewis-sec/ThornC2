@@ -33,6 +33,9 @@ class HelpMixin:
         ("socks5 start [port]",            "Start SOCKS5 proxy through implant (default :1080)"),
         ("socks5 stop",                    "Stop active SOCKS5 proxy"),
         ("socks5 status",                  "Check SOCKS5 proxy state"),
+        ("tcp start <lport> <rhost> <rport>","Start TCP port-forward through implant (ssh -L style)"),
+        ("tcp stop",                       "Stop active TCP forward"),
+        ("tcp status",                     "Check TCP forward state"),
     ])
 
     # All command groups — used by do_help
