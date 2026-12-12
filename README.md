@@ -25,12 +25,12 @@ A modular command and control framework with a component-based payload pipeline,
 ## Architecture
 
 ```
-Operator  (thorn.py)
+Operator  (thorn-cli.py)
     │  HTTPS + per-user API key
     ▼
 Caddy  (443)  ←  TLS termination, reverse proxy
     │
-Thorn API  (index.js : 1337)  ←→  SQLite
+Thorn API  (thorn-server.js : 1337)  ←→  SQLite
     │  plaintext  task_id:base64(payload)
     ▼
 Station  (port 80/HTTP  +  port 4444/TCP relay)
@@ -107,13 +107,13 @@ node -e "const {randomBytes}=require('crypto'); console.log(randomBytes(32).toSt
 Start the API:
 
 ```bash
-node index.js
+node thorn-server.js
 ```
 
 Connect the CLI:
 
 ```bash
-python3 thorn.py
+python3 thorn-cli.py
 thorn » config http://localhost:1337 <API_KEY>
 ```
 
@@ -131,7 +131,7 @@ cd ThornC2
 python3 -m venv .thorn
 source .thorn/bin/activate
 pip install -r requirements.txt
-python3 thorn.py
+python3 thorn-cli.py
 ```
 
 Connect to the server:
@@ -202,8 +202,8 @@ docker run --network=host \
 **4. Start the API and connect:**
 
 ```bash
-node index.js
-python3 thorn.py
+node thorn-server.js
+python3 thorn-cli.py
 thorn » config https://myc2domain.com <API_KEY>
 ```
 
@@ -277,10 +277,10 @@ When building a Rust stager or implant, the CLI prompts for an **AV target profi
 
 | Profile | Stager | Inject | Evasion |
 |---------|--------|--------|---------|
-| Sophos Intercept X | thornldr_stager | module_stomp | anti_sandbox_hammer, ntdll_unhook, etw_hwbp, self_delete |
+| Sophos Intercept X | thornldr_stager | section_map | anti_sandbox_hammer, ntdll_unhook, etw_hwbp, amsi_hwbp, self_delete |
 | Elastic EDR | thornldr_stager | spawn_stomp | anti_sandbox_hammer, ntdll_unhook, etw_hwbp, self_delete |
 | CrowdStrike Falcon | dynamic_inject | — | anti_sandbox_hammer, ntdll_unhook, etw_hwbp, anti_debug, block_dll_policy, self_delete |
-| Windows Defender | direct_exec | — | amsi_etw_patch, anti_sandbox_hammer, self_delete |
+| Windows Defender | direct_exec | — | amsi_hwbp, etw_hwbp, anti_sandbox_hammer, self_delete |
 
 Select **Advanced** to choose individual components manually.
 
@@ -339,10 +339,10 @@ Adding a new component means creating a new directory with a `manifest.js`. The 
 | Component | Technique |
 |-----------|-----------|
 | `none` | Stub — no evasion |
-| `amsi_etw_ntdll` | ETW patch + NTDLL unhook via disk mapping |
-| `amsi_etw_patch` | AMSI OpenSession patch + ETW patch |
-| `ntdll_unhook` | NTDLL unhook via fresh disk copy |
+| `amsi_hwbp` | AMSI bypass via DR1 hardware breakpoint on AmsiScanBuffer + VEH — no memory patching, invisible to AmsiRegistrationProtection |
 | `etw_hwbp` | ETW bypass via DR0 hardware breakpoint on EtwEventWrite + VEH — no ntdll patching |
+| `etw_patch` | Patches EtwEventWrite → xor eax,eax; ret (requires VirtualProtect) |
+| `ntdll_unhook` | NTDLL unhook via fresh disk copy |
 | `anti_debug` | Debugger and hardware breakpoint detection |
 | `anti_sandbox_hammer` | I/O and CPU anti-sandbox timing |
 | `block_dll_policy` | Block non-Microsoft DLL injection |

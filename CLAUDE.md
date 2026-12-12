@@ -20,14 +20,13 @@ The implant beacons to the station or directly to the C2 server. The station is 
 
 ```
 thorn-server.js              Node.js C2 server (Fastify, SQLite)
-thorn.py                     CLI entry point
+thorn-cli.py                  CLI entry point
 cli/                         Operator CLI (Python cmd.Cmd)
 builder/                     Build system
 code_snippets/               All payload components and modules
-tools/                       Native tools (ThornLDR, COFF loader, lnk-it-up)
+tools/                       Native tools (ThornLDR under tools/thornldr/, COFF loader, lnk-it-up)
 backdoors/                   Build output (implants, stagers, stations)
 db/                          SQLite database
-loader/                      ThornLDR Rust crate
 ```
 
 ---
@@ -63,16 +62,16 @@ Single-file Node.js server using Fastify + better-sqlite3.
 - `GET  /api/rats` — list rats
 - `GET  /api/rats/:id/info` — rat info (host, user, domain, task_type) — LEFT JOINs implants
 - `POST /api/rats/:id/add_task` — queue a task for a rat
-- `GET  /api/rats/:id/task` — implant polls this; returns encrypted task instruction
-- `POST /api/rats/:id/task_io` — implant posts task output; some modules use this for bidirectional IO (SOCKS5)
+- `POST /api/tasks/get_task` — implant polls this; returns encrypted task instruction
+- `POST /api/tasks/:task_id/task_io` — implant posts task output; some modules use this for bidirectional IO (SOCKS5)
 - `POST /api/build` — trigger server-side build job
 - `POST /api/implant/save` — register a built implant in DB
 - `GET  /api/search/modules` — find modules by task_type/title
 
 ### Task lifecycle
 1. Operator dispatches task → stored in `tasks` table with `module_id`
-2. Implant polls `GET /task` → server calls `TaskHandler.getTask()` → returns encrypted instruction
-3. Implant sends result → `POST /task_io` → server calls `TaskHandler.taskIO()` → marks complete
+2. Implant polls `POST /api/tasks/get_task` → server calls `TaskHandler.getTask()` → returns encrypted instruction
+3. Implant sends result → `POST /api/tasks/:task_id/task_io` → server calls `TaskHandler.taskIO()` → marks complete
 
 ### Module routing
 Server loads all `code_snippets/modules/*/TaskHandler.js` files at startup. A task's `module_id` determines which TaskHandler handles it.
@@ -114,14 +113,12 @@ Key files:
 | `etw_hwbp` | Hardware breakpoint DR0 on EtwEventWrite | No memory patching |
 | `etw_patch` | Patches EtwEventWrite → xor eax,eax; ret | Requires VirtualProtect |
 | `ntdll_unhook` | Remaps ntdll .text from clean disk copy | Run before etw_patch |
-| `amsi_etw_patch` | Patches AmsiOpenSession → E_INVALIDARG + ETW patch | Blocked by Sophos AmsiRegistrationProtection |
-| `amsi_etw_ntdll` | ntdll unhook + ETW patch, no AMSI | Used when native AMSI patching is blocked |
 | `anti_sandbox_hammer` | CPU spin loop to exhaust sandbox timeout | |
 | `anti_debug` | Anti-debug checks | |
 | `block_dll_policy` | Blocks non-Microsoft DLL loads | |
 | `self_delete` | Deletes implant binary after execution | |
 
-**Important**: Sophos's `AmsiRegistrationProtection` detects any `VirtualProtect` call on amsi.dll pages. Use `amsi_hwbp` instead of `amsi_etw_patch` against Sophos.
+**Important**: Sophos's `AmsiRegistrationProtection` detects any `VirtualProtect` call on amsi.dll pages. Use `amsi_hwbp` (hardware breakpoint) against Sophos — no memory patching.
 
 ### Inject component (`inject.rs`)
 Copied alongside the execution component's `.rs` files. Handles `INJECT:<method>:<pid>:<b64_ciphertext>`.
@@ -181,7 +178,7 @@ AV-specific presets. Each profile sets `component_evasion`, `component_execution
 
 Current profiles: `sophos`, `elastic`, `defender`, `crowdstrike`.
 
-**Sophos profile**: `thornldr_stager` + `section_map` inject + `powershell_clr` execution + `amsi_hwbp,ntdll_unhook,etw_patch,anti_sandbox_hammer,self_delete`.
+**Sophos profile**: `thornldr_stager` + `section_map` inject + `powershell_clr` execution + `anti_sandbox_hammer,ntdll_unhook,etw_hwbp,amsi_hwbp,self_delete`.
 
 ### Config auto-generation
 `config.py` auto-generates AES-256 key/IV (32 + 16 bytes hex) on first run. Stager URL is always derived as `station_url + "/" + stager_filename` — no separate Implant URL prompt.
@@ -252,7 +249,7 @@ Template variables use `{{VAR}}` syntax for build-time substitution.
 
 ## Known Constraints
 
-- **Sophos AmsiRegistrationProtection**: blocks any `VirtualProtect` on amsi.dll pages. Use `amsi_hwbp` (hardware breakpoint) not `amsi_etw_patch`.
+- **Sophos AmsiRegistrationProtection**: blocks any `VirtualProtect` on amsi.dll pages. Use `amsi_hwbp` (hardware breakpoint) — no memory patching.
 - **cmd.exe 8191 char limit**: breaks PS module delivery via `os_shell`. Use `powershell_clr` + `mode ps`.
 - **ThornLDR stager**: requires evasion stack (specifically the Sophos profile) to call back reliably. Use `ppid_spoof` stager for isolated testing.
 - **module_stomp inject technique**: only works with `spawn_stomp` stager (child process). For existing process injection, use `section_map`.

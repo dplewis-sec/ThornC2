@@ -29,9 +29,9 @@
     {
       "id": "defender",
       "name": "Windows Defender",
-      "description": "Baseline configuration for Microsoft Defender. AMSI/ETW patching and sandbox evasion with direct execution stager.",
+      "description": "Baseline configuration for Microsoft Defender. AMSI/ETW hardware breakpoints and sandbox evasion with direct execution stager.",
       "config": {
-        "component_evasion": "amsi_etw_patch,anti_sandbox_hammer,self_delete",
+        "component_evasion": "amsi_hwbp,etw_hwbp,anti_sandbox_hammer,self_delete",
         "component_execution": "os_shell",
         "component_stager": "direct_exec",
         "loader_features": []
