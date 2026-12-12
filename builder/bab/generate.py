@@ -14,12 +14,11 @@ SNIPPETS_DIR    = HERE.parent / "code_snippets" / "implants_and_stations"
 IMPLANTS_OUT    = ROOT / "backdoors" / "implants"
 STATIONS_OUT    = ROOT / "backdoors" / "stations"
 
-SUPPORTED_LANGUAGES = ["Powershell", "Python", "Ruby"]
+SUPPORTED_LANGUAGES = ["Powershell", "Python"]
 
 LANG_EXT = {
     "Powershell": ".ps1",
     "Python":     ".py",
-    "Ruby":       ".rb",
 }
 
 # Assembly order for each artifact type

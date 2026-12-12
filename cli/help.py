@@ -64,7 +64,7 @@ class HelpMixin:
             (None, "Stager"),
             ("build stager <language>",        "Build stager"),
             ("build zip",                      "Queue full pipeline + ZIP packaging on server"),
-            ("build jscript",                  "Generate obfuscated JScript stager"),
+            ("build jscript",                  "Generate JScript stager (download or zip_embed template)"),
             ("build lnk",                      "Generate LNK shortcut"),
             (None, "Station"),
             ("build station",                  "Assemble station from component snippets"),
