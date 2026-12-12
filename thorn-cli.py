@@ -229,11 +229,15 @@ class RatMonitor:
     def _notify(self, rat_id):
         short = rat_id[:24] + "…" if len(rat_id) > 24 else rat_id
         msg   = f"\n  {GREEN}◆{RESET}  {bold('New rat checked in')}  {cyan(short)}\n"
-        sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
-            sys.stdout.write(self._console._raw_prompt)
+            saved_buf = readline.get_line_buffer()
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.write(self._console._raw_prompt + saved_buf)
+            sys.stdout.flush()
             readline.redisplay()
-        sys.stdout.flush()
+        else:
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.flush()
         _telegram_rat_notify(rat_id)
 
 
@@ -338,11 +342,15 @@ class BuildMonitor:
             tail = lines[-20:] if lines else []
             log  = "".join(f"\r\033[K    {GREY}{l}{RESET}\n" for l in tail)
             msg  = f"\n  {RED}◆{RESET}  {bold('Build failed')}  {cyan(build_type)}\n{log}"
-        sys.stdout.write(f"\r\033[K{msg}")
         if HAS_READLINE:
-            sys.stdout.write(self._console._raw_prompt)
+            saved_buf = readline.get_line_buffer()
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.write(self._console._raw_prompt + saved_buf)
+            sys.stdout.flush()
             readline.redisplay()
-        sys.stdout.flush()
+        else:
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.flush()
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -366,6 +374,109 @@ def _rl_wrap(s: str) -> str:
 
 # ── Console ───────────────────────────────────────────────────────────────────
 
+class TaskMonitor:
+    """Background thread: watches fire-and-forget tasks and prints output on completion."""
+    INTERVAL = 3  # seconds between polls
+    MODE_POPUP = "popup"
+    MODE_FLASH = "flash"
+
+    def __init__(self, console):
+        self._console  = console
+        self._pending  = {}   # task_id -> {rat_id, display}
+        self._completed = {}  # rat_id -> [{display, output, task_id, completed_at}, ...]
+        self._lock     = threading.Lock()
+        self._running  = False
+        self._thread   = None
+        self.mode      = self.MODE_POPUP
+
+    def start(self):
+        self._running = True
+        self._thread  = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._running = False
+
+    def watch(self, task_id: str, rat_id: str, display: str):
+        with self._lock:
+            self._pending[task_id] = {"rat_id": rat_id, "display": display}
+
+    def _loop(self):
+        while self._running:
+            try:
+                self._poll()
+            except Exception:
+                pass
+            for _ in range(self.INTERVAL * 10):
+                if not self._running:
+                    return
+                time.sleep(0.1)
+
+    def _poll(self):
+        with self._lock:
+            pending = dict(self._pending)
+        if not pending:
+            return
+        s, url = get_session()
+        if not s:
+            return
+        done = []
+        for task_id, meta in pending.items():
+            rat_id = meta["rat_id"]
+            try:
+                resp = s.get(f"{url}/api/rats/{rat_id}/tasks", timeout=5)
+            except Exception:
+                continue
+            if not resp.ok:
+                continue
+            tasks = resp.json()
+            t = next((x for x in tasks if x["id"] == task_id), None)
+            if not t or not t.get("completed_at", 0):
+                continue
+            done.append(task_id)
+            record = {
+                "task_id": task_id, "display": meta["display"],
+                "output": t.get("output", ""),
+                "completed_at": t.get("completed_at", 0),
+            }
+            with self._lock:
+                self._completed.setdefault(rat_id, []).append(record)
+            self._notify(meta["display"], t.get("output", ""))
+        if done:
+            with self._lock:
+                for tid in done:
+                    self._pending.pop(tid, None)
+
+    def _notify(self, display, output):
+        if self.mode == self.MODE_FLASH:
+            msg = f"\n  {GREEN}◆{RESET}  {BOLD}Task complete{RESET}  {display}  {GREY}— type 'output' to view{RESET}\n"
+        else:
+            lines = []
+            lines.append(f"\n  {GREEN}◆{RESET}  {BOLD}Task complete{RESET}  {display}")
+            if output:
+                for ln in str(output).splitlines():
+                    lines.append(f"  {ln}")
+            else:
+                lines.append(f"  {GREY}(no output){RESET}")
+            lines.append("")
+            msg = "\n".join(lines)
+        if HAS_READLINE:
+            saved_buf = readline.get_line_buffer()
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.write(self._console._raw_prompt + saved_buf)
+            sys.stdout.flush()
+            readline.redisplay()
+        else:
+            sys.stdout.write(f"\r\033[K{msg}")
+            sys.stdout.flush()
+
+    def last_output(self, rat_id: str):
+        """Return the most recent completed task record for a rat, or None."""
+        with self._lock:
+            records = self._completed.get(rat_id, [])
+            return records[-1] if records else None
+
+
 class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, PostMixin, cmd.Cmd):
 
     def __init__(self):
@@ -375,6 +486,7 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, PostM
         self.module_cache  = []     # cached module list for # indexing
         self._monitor      = RatMonitor(self)
         self._build_monitor = BuildMonitor(self)
+        self._task_monitor  = TaskMonitor(self)
         self._update_prompt()
 
         if HAS_READLINE:
@@ -421,11 +533,13 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, PostM
         print()
         self._monitor.start()
         self._build_monitor.start()
+        self._task_monitor.start()
         try:
             super().cmdloop(intro="")
         finally:
             self._monitor.stop()
             self._build_monitor.stop()
+            self._task_monitor.stop()
             if HAS_READLINE:
                 try:
                     readline.write_history_file(str(HISTORY_PATH))
@@ -601,6 +715,29 @@ class ThornConsole(RatsMixin, BuildMixin, UsersMixin, LogMixin, HelpMixin, PostM
 
     def complete_theme(self, text, line, begidx, endidx):
         return [t for t in get_themes() if t.startswith(text)]
+
+    # ── notify ────────────────────────────────────────────────────────────────
+
+    def do_notify(self, arg):
+        """notify [popup|flash]  —  Toggle task output notification mode"""
+        mode = arg.strip().lower()
+        if not mode:
+            current = self._task_monitor.mode
+            info(f"Notify mode: {cyan(current)}")
+            info(f"  popup  — print full output inline when task completes")
+            info(f"  flash  — brief notification, view with 'output'")
+            return
+        if mode == "popup":
+            self._task_monitor.mode = TaskMonitor.MODE_POPUP
+            ok("Notify mode set to popup (full output inline)")
+        elif mode == "flash":
+            self._task_monitor.mode = TaskMonitor.MODE_FLASH
+            ok("Notify mode set to flash (brief notification)")
+        else:
+            err("Usage: notify <popup|flash>")
+
+    def complete_notify(self, text, line, begidx, endidx):
+        return [m for m in ['popup', 'flash'] if m.startswith(text)]
 
     # ── exit / quit ───────────────────────────────────────────────────────────
 

@@ -10,7 +10,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .config import HERE, BUILD_DIR
+from .config import HERE, ROOT, BUILD_DIR
 from .ui import section, ok, err, info, bold, cyan, grey, BuildAborted
 
 SNIPPETS_ROOT    = HERE.parent / "code_snippets"
@@ -103,12 +103,15 @@ def _get_stager_pool_options(pool: str) -> list:
 
 
 def _get_stager_options() -> list:
-    """Return all stager variants under stagers/Rust/<type>/<name>/."""
+    """Return all stager variants under stagers/Rust/<type>/<name>/,
+    excluding shared pool directories (crypto, inject) which are
+    sub-components selected separately."""
+    pool_dirs = set(STAGER_SHARED_POOLS.values())
     results = []
     if not STAGERS_SNIPPETS.exists():
         return results
     for type_dir in sorted(STAGERS_SNIPPETS.iterdir()):
-        if not type_dir.is_dir():
+        if not type_dir.is_dir() or type_dir in pool_dirs:
             continue
         for d in sorted(type_dir.iterdir()):
             if d.is_dir():
@@ -227,6 +230,14 @@ def _emit_deps(lines: list, deps: dict) -> None:
             feats = ", ".join(f'"{f}"' for f in spec.get("features", []))
             lines.append(f'{dep_name} = {{ version = "{spec["version"]}", features = [{feats}] }}')
 
+_PATCHES_DIR = ROOT / "patches"
+
+# Crates with a patched local copy under patches/<name>-<ver>-patched/.
+# _gen_cargo_toml emits [patch.crates-io] entries for any that appear in deps.
+_PATCHED_CRATES = {
+    "rustclr": _PATCHES_DIR / "rustclr-0.3.4-patched",
+}
+
 def _gen_cargo_toml(crate_name: str, deps: dict, profile: list,
                     build_deps: dict | None = None,
                     has_build_rs: bool = False) -> str:
@@ -253,6 +264,16 @@ def _gen_cargo_toml(crate_name: str, deps: dict, profile: list,
     lines += ["", "[profile.release]"]
     for key, val in profile:
         lines.append(f"{key} = {val}")
+
+    # Emit [patch.crates-io] for any dependencies that have a local patched copy.
+    all_deps = set(deps) | set(build_deps or {})
+    patches = {name: path for name, path in _PATCHED_CRATES.items()
+               if name in all_deps and path.exists()}
+    if patches:
+        lines += ["", "[patch.crates-io]"]
+        for name, path in patches.items():
+            lines.append(f'{name} = {{ path = "{path}" }}')
+
     return "\n".join(lines) + "\n"
 
 # ── Evasion combiner ─────────────────────────────────────────────────────────
@@ -268,10 +289,11 @@ def _generate_combined_evasion(selected: list) -> str:
     """
     active = [c for c in selected if c["path"].name != "none"]
     if not active:
-        return "pub fn evade() {}\n"
+        return "pub fn evade() {}\npub fn rearm() {}\n"
 
-    parts     = []
-    mod_names = []
+    parts      = []
+    mod_names  = []
+    rearm_mods = []
     for c in active:
         rs = next((f for f in c["path"].iterdir() if f.suffix == ".rs"), None)
         if rs is None:
@@ -280,12 +302,21 @@ def _generate_combined_evasion(selected: list) -> str:
         content  = rs.read_text()
         parts.append(f"mod {mod_name} {{\n{content}}}")
         mod_names.append(mod_name)
+        if "pub fn rearm()" in content:
+            rearm_mods.append(mod_name)
 
     if not mod_names:
-        return "pub fn evade() {}\n"
+        return "pub fn evade() {}\npub fn rearm() {}\n"
 
     calls = "\n    ".join(f"{m}::evade();" for m in mod_names)
     parts.append(f"\npub fn evade() {{\n    {calls}\n}}")
+
+    if rearm_mods:
+        calls_r = "\n    ".join(f"{m}::rearm();" for m in rearm_mods)
+        parts.append(f"\npub fn rearm() {{\n    {calls_r}\n}}")
+    else:
+        parts.append("\npub fn rearm() {}")
+
     return "\n\n".join(parts) + "\n"
 
 

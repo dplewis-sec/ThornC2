@@ -149,4 +149,12 @@ def check(resp):
     if not resp.ok:
         err(f"HTTP {resp.status_code}: {resp.text[:200]}")
         return None
+    if not resp.text.strip():
+        err("Empty response — is the C2 server running?")
+        return None
+    try:
+        resp.json()
+    except ValueError:
+        err(f"Unexpected response (not JSON): {resp.text[:120].strip()}")
+        return None
     return resp
