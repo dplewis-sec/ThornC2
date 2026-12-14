@@ -164,12 +164,15 @@ fn ps_exec_chunked(ps: &mut PowerShell, cmd: &str) -> String {
         written = end;
     }
 
-    // Dot-source the assembled file inside a try/catch so a runtime
-    // exception (e.g. LSASS access denied, assembly load failure) is
-    // surfaced as readable text instead of rustclr's opaque
-    // "InvokeMember_3 failed" HRESULT wrapper.
+    // Evaluate the assembled file's content via Invoke-Expression rather
+    // than dot-sourcing. Dot-sourcing is gated by the runspace's execution
+    // policy (often Restricted in hosted CLR), which blocks .ps1 loading.
+    // Invoke-Expression on a string is NOT subject to execution policy.
+    // The command text stays small (ReadAllText loads the content into an
+    // in-memory string, not the command buffer), so the 1.5 MB cap on the
+    // execute() argument does not apply.
     let exec_cmd = format!(
-        "try {{ . '{}' }} catch {{ Write-Output (\"THORN_EXC: \" + $_.Exception.ToString()) }}",
+        "try {{ Invoke-Expression ([IO.File]::ReadAllText('{}')) }} catch {{ Write-Output (\"THORN_EXC: \" + $_.Exception.ToString()) }}",
         path_str
     );
     let out = match ps.execute(&exec_cmd) {
