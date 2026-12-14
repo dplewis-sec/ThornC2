@@ -195,7 +195,7 @@ unsafe fn nt_protect_virtual_memory_syscall(
         in("rdx") base,
         in("r8") size,
         in("r9") new_protect,
-        in("r11") oldp,
+        inout("r11") oldp => _,
         out("rcx") _,
     );
     ret as i32
