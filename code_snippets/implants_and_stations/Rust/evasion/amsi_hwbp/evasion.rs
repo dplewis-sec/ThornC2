@@ -294,6 +294,14 @@ unsafe fn rearm_dr1() -> windows::core::Result<()> {
     dbg_log(&format!("rearm: AmsiScanBuffer={:#x}", amsi_addr));
     AMSI_ADDR = amsi_addr;
 
+    // Dump first 16 bytes of AmsiScanBuffer to detect inline hooks.
+    let mut bytes = [0u8; 16];
+    let src = amsi_addr as *const u8;
+    for i in 0..16 { bytes[i] = *src.add(i); }
+    dbg_log(&format!("amsi bytes: {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x} {:02x}",
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]));
+
     arm_all_threads(amsi_addr);
     Ok(())
 }
