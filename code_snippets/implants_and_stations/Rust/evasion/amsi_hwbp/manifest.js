@@ -1,13 +1,13 @@
 const manifest = {
-  "title": "AMSI Hardware Breakpoint",
+  "title": "AMSI Patch (Direct Syscall)",
   "component_type": "evasion",
   "author": "ph3eds",
-  "description": "Bypasses AMSI via hardware breakpoint on AmsiScanBuffer (DR1 + VEH). NtSetContextThread/NtGetContextThread invoked via DIRECT syscall — SSN extracted from a clean on-disk ntdll, syscall instruction runs in the implant's own .text, never entering ntdll's hooked stubs. amsi.dll resolved with GetModuleHandleA (no LoadLibraryA). No memory patching — invisible to AmsiRegistrationProtection. Coexists with etw_hwbp (DR0). Pair with powershell_clr execution component.",
+  "description": "Bypasses AMSI by patching the first bytes of AmsiScanBuffer with a stub that sets *AMSI_RESULT = AMSI_RESULT_CLEAN and returns S_OK. NtProtectVirtualMemory invoked via DIRECT syscall — SSN extracted from a clean on-disk ntdll, syscall instruction runs in the implant's own .text, never entering ntdll's hooked stub. amsi.dll resolved with GetModuleHandleA (no LoadLibraryA). Process-global (works regardless of which thread AMSI scans on), idempotent. Pair with powershell_clr execution component.",
   "mitre": [
     "T1562.001"
   ],
   "references": [
-    "https://attack.mitre.org/techniques/T1562/001/"
+    10|    "https://attack.mitre.org/techniques/T1562/001/"
   ],
   "parameters": [],
   "cargo_deps": {
@@ -16,10 +16,8 @@ const manifest = {
       "features": [
         "Win32_Foundation",
         "Win32_Storage_FileSystem",
-        "Win32_System_Diagnostics_ToolHelp",
         "Win32_System_LibraryLoader",
-        "Win32_System_Memory",
-        "Win32_System_Threading"
+        "Win32_System_Memory"
       ]
     }
   }
