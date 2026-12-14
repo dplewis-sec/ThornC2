@@ -7,7 +7,7 @@ const manifest = {
     "T1562.001"
   ],
   "references": [
-    10|    "https://attack.mitre.org/techniques/T1562/001/"
+    "https://attack.mitre.org/techniques/T1562/001/"
   ],
   "parameters": [],
   "cargo_deps": {
