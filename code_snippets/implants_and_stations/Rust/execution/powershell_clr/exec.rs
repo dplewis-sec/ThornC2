@@ -164,9 +164,14 @@ fn ps_exec_chunked(ps: &mut PowerShell, cmd: &str) -> String {
         written = end;
     }
 
-    // Dot-source the assembled file — this loads and runs the full script
-    // in the persistent runspace (definitions + invocation, top to bottom).
-    let exec_cmd = format!(". '{}'", path_str);
+    // Dot-source the assembled file inside a try/catch so a runtime
+    // exception (e.g. LSASS access denied, assembly load failure) is
+    // surfaced as readable text instead of rustclr's opaque
+    // "InvokeMember_3 failed" HRESULT wrapper.
+    let exec_cmd = format!(
+        "try {{ . '{}' }} catch {{ Write-Output (\"THORN_EXC: \" + $_.Exception.ToString()) }}",
+        path_str
+    );
     let out = match ps.execute(&exec_cmd) {
         Ok(out) => if out.trim().is_empty() { "OK".to_string() } else { out },
         Err(e)  => format!("ps error: {e}"),
