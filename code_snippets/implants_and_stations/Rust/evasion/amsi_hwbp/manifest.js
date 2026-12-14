@@ -17,7 +17,8 @@ const manifest = {
         "Win32_Foundation",
         "Win32_Storage_FileSystem",
         "Win32_System_LibraryLoader",
-        "Win32_System_Memory"
+        "Win32_System_Memory",
+        "Win32_System_Threading"
       ]
     }
   }
