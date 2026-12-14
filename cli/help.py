@@ -64,7 +64,7 @@ class HelpMixin:
             (None, "Stager"),
             ("build stager <language>",        "Build stager"),
             ("build zip",                      "Queue full pipeline + ZIP packaging on server"),
-            ("build clipboard",                "Build implant + light clipboard stager + base64 ClickFix blob (local)"),
+            ("build clipboard",                "Build implant + selected stager + base64 ClickFix blob (local)"),
             ("build jscript",                  "Generate JScript stager (download or zip_embed template)"),
             ("build lnk",                      "Generate LNK shortcut"),
             (None, "Station"),
