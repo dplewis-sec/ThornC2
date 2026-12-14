@@ -28,7 +28,7 @@ use windows::core::PCSTR;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows::Win32::System::Memory::{
     CreateFileMappingA, MapViewOfFile, UnmapViewOfFile, FILE_MAP_READ,
-    MAPPED_ADDRESS, PAGE_READONLY,
+    PAGE_READONLY,
 };
 use windows::Win32::Storage::FileSystem::{CreateFileA, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, OPEN_EXISTING};
 use windows::Win32::Foundation::CloseHandle;
@@ -125,7 +125,7 @@ unsafe fn get_nt_ssn(func_name_enc: &[u8]) -> Option<u32> {
     ).ok()?;
 
     let h_map = CreateFileMappingA(h_file, None, PAGE_READONLY, 0, 0, PCSTR::null()).ok()?;
-    let view: MAPPED_ADDRESS = MapViewOfFile(h_map, FILE_MAP_READ, 0, 0, 0);
+    let view = MapViewOfFile(h_map, FILE_MAP_READ, 0, 0, 0);
     let _ = CloseHandle(h_map);
     let _ = CloseHandle(h_file);
     if view.Value.is_null() { return None; }
