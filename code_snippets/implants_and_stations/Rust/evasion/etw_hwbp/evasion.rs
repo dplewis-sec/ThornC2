@@ -72,7 +72,7 @@ unsafe extern "system" fn etw_veh(info: *mut c_void) -> i32 {
     let code = *(record as *const u32);       // ExceptionCode
     let rip  = *(ctx.add(OFF_RIP) as *const u64);
 
-    if code == 0x8000_0004 && rip == ETW_ADDR {
+    if code == 0x8000_0003 && rip == ETW_ADDR {
         // Return STATUS_SUCCESS without executing EtwEventWrite
         *(ctx.add(OFF_RAX) as *mut u64) = 0;
 
