@@ -881,9 +881,14 @@ $RemoteScriptBlock = {
 	    $SystemAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
 	        Where-Object { $_.GlobalAssemblyCache -And $_.Location.Split('\\')[-1].Equals('System.dll') }
 	    $UnsafeNativeMethods = $SystemAssembly.GetType('Microsoft.Win32.UnsafeNativeMethods')
-	    # Get a reference to the GetModuleHandle and GetProcAddress methods
-	    $GetModuleHandle = $UnsafeNativeMethods.GetMethod('GetModuleHandle')
-	    $GetProcAddress = $UnsafeNativeMethods.GetMethod('GetProcAddress')
+	    # Get a reference to the GetModuleHandle and GetProcAddress methods.
+	    # Use the GetMethod(name, Type[]) overload to disambiguate — the
+	    # single-arg GetMethod(name) throws AmbiguousMatchException on
+	    # .NET 4.x+ because UnsafeNativeMethods declares multiple overloads
+	    # of each (e.g. GetProcAddress(IntPtr,string) and
+	    # GetProcAddress(HandleRef,string)).
+	    $GetModuleHandle = $UnsafeNativeMethods.GetMethod('GetModuleHandle', [Type[]]@([String]))
+	    $GetProcAddress = $UnsafeNativeMethods.GetMethod('GetProcAddress', [Type[]]@([System.Runtime.InteropServices.HandleRef], [String]))
 	    # Get a handle to the module specified
 	    $Kern32Handle = $GetModuleHandle.Invoke($null, @($Module))
 	    $tmpPtr = New-Object IntPtr
